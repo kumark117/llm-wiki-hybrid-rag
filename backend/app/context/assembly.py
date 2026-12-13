@@ -85,7 +85,7 @@ def build_manifest(*, run_id: str, cfg: RuntimeConfig, prompt_version: str, asse
     cands = []
     seen: set[str] = set()
     for c in [*all_ranked, *dropped_dups]:
-        if c.chunk_id in seen and not c.decision.startswith("dup_of"):
+        if c.chunk_id in seen:  # one decision per chunk id, even if it arrived by two routes
             continue
         seen.add(c.chunk_id)
         cands.append({"chunk_id": c.chunk_id, "source_type": c.source_type, "ref": c.source_uri, "via": c.via, "dense_rank": c.dense_rank,

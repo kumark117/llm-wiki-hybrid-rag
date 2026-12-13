@@ -10,6 +10,7 @@ from app.jobs.runner import run_job
 
 def load_handlers() -> None:
     """Import every module that registers job handlers."""
+    import app.evaluation.comparison  # noqa: F401, PLC0415
     import app.ingestion.pipeline  # noqa: F401, PLC0415
     import app.wiki.builder  # noqa: F401, PLC0415
     import app.wiki.indexer  # noqa: F401, PLC0415

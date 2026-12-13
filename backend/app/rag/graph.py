@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -27,6 +28,7 @@ from app.retrieval.repository_agent import run_repository_agent
 from app.retrieval.rerank import rerank_pool
 from app.retrieval.wiki_agent import run_wiki_agent
 
+_CITE = re.compile(r"([\w./\-]+)#L\d+-L?\d+")
 log = logging.getLogger("app.rag")
 Node = Callable[[QState], Awaitable[dict[str, Any]]]
 
@@ -213,8 +215,11 @@ def build_graph(deps: Deps) -> Any:
                   "retrieval": {"repository": {"status": repo.status, "hits": len(repo.hits), "ms": repo.duration_ms},
                                 "wiki": {"status": wiki.status, "hits": len(wiki.hits), "ms": wiki.duration_ms, "picked": wiki.picked_slugs},
                                 "included": len(asm.included), "evidence_tokens": asm.evidence_used},
-                  "sources": [{"n": i, "ref": c.source_uri, "title": c.title, "source_type": c.source_type, "via": c.via, "chunk_id": c.chunk_id}
-                              for i, c in enumerate(asm.included)],
+                  "sources": [{"n": i, "ref": c.source_uri, "title": c.title, "source_type": c.source_type, "via": c.via, "chunk_id": c.chunk_id,
+                               "wiki_slug": c.wiki_slug} for i, c in enumerate(asm.included)],
+                  "ranked": [{"ref": c.source_uri, "path": c.path, "title": c.title, "source_type": c.source_type, "wiki_slug": c.wiki_slug,
+                              "decision": c.decision, "cites": sorted({m.group(1) for m in _CITE.finditer(c.text)}) if c.source_type == "wiki" else []}
+                             for c in state["ranked"][:40]],
                   "nearest_sources": state.get("timings", {}).get("nearest_sources", []), "timings": {k: v for k, v in state.get("timings", {}).items() if k != "nearest_sources"}}
         return {"result": result}
 
