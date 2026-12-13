@@ -27,3 +27,7 @@ Free checks: `bash check.sh` (ruff, pyright, 146 tests, TypeScript).
 6. Run the RAGAS spike first (costs well under US$1): `uv run python scripts/ragas_spike.py`.
 7. Before any bulk step (indexing, Wiki build, evaluation, model lint) the app shows an estimate; read it, then confirm.
 8. Keep golden files outside anything indexed (the `golden/` folder is excluded by path and content checks).
+
+## License
+
+MIT, see `LICENSE`.
