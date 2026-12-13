@@ -59,6 +59,8 @@ async def stream_query(deps: Deps, user_id: str, question: str, options: QueryOp
                         yield chunk
                     elif isinstance(chunk, dict) and chunk.get("result") and "answer" in chunk.get("result", {}):
                         final = chunk["result"]
+                log.info("query completed", extra={"x_status": (final or {}).get("status"), "x_mode": (final or {}).get("mode"),
+                                                   "x_citations": len((final or {}).get("citations", []))})
         except Exception as exc:  # noqa: BLE001 - the run is saved as failed, then reported
             msg = deps.redactor.text(exc.message if isinstance(exc, AppError) else f"{type(exc).__name__}: {exc}")
             log.error("query failed", exc_info=exc)

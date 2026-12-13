@@ -4,6 +4,11 @@ NOT RUN in this build (no API key). Usage once a key is in backend/.env:
     set APP_USE_REAL_PROVIDERS=1 && python scripts_ragas_spike.py
 Costs well under US$1 (3 samples x 5 metrics, short prompts). Prints scores only, never prompts or keys.
 """
+import sys as _sys
+from pathlib import Path as _P
+
+_sys.path.insert(0, str(_P(__file__).resolve().parent.parent))  # run from anywhere
+
 import asyncio
 
 from app.adapters.ragas_adapter import JudgeWrapperEvaluator

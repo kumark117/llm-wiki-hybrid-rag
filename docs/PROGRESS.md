@@ -4,6 +4,7 @@ Owner override (13 Dec 2026): build M1.0–M1.3, M1.5, M2.1–M2.3 without appro
 fakes only; no paid calls, no Pinecone index, nothing sent to providers.
 
 ## Done
+(Final state at 16:07: all milestones except M1.4 built; `bash check.sh` passes with 146 tests. Live smoke test: real API + SQLite + fake adapters, ingestion of `backend/app` (93 files, 534 chunks), SSE query with citations, logs and metrics endpoints answered. `next build` succeeds. The browser UI was type-checked and built but never opened in a browser by me.)
 - **M1.0** skeleton: ports + fakes, config, Alembic, IDs/logs/redaction/spans, login+CSRF, Next.js glass shell, `check.sh`. 17 tests green. RAGAS spike: code written (judge wrapper), NOT run (no key) — see UNVERIFIED.md.
 (updated after each milestone)
 

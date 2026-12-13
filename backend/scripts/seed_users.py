@@ -1,4 +1,9 @@
 """Create the `admin` and `user` accounts from APP_ADMIN_PASSWORD / APP_USER_PASSWORD (never overwrites)."""
+import sys as _sys
+from pathlib import Path as _P
+
+_sys.path.insert(0, str(_P(__file__).resolve().parent.parent))  # run from anywhere
+
 import asyncio
 
 from app.config import Settings

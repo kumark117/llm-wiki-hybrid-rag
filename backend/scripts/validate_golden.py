@@ -1,4 +1,9 @@
 """Validate a golden JSONL file: `python scripts/validate_golden.py path/to/records.jsonl`. Exit 1 on errors."""
+import sys as _sys
+from pathlib import Path as _P
+
+_sys.path.insert(0, str(_P(__file__).resolve().parent.parent))  # run from anywhere
+
 import sys
 from pathlib import Path
 

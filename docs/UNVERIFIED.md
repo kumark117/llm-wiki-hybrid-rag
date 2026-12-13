@@ -21,3 +21,7 @@ Nothing in this list was executed. The offline suite uses fakes only. Verify eac
 | Prompt caching (CE-14) | `real.py` | No `cache_control` is sent yet; nothing to verify without a key. Listed as planned in `docs/context-register.md` |
 | Embedding rebuild (§7.6) | `routes/settings.py` | Embedding model/dimension changes are stored as a pending configuration; the rebuild job that re-embeds the repository and Wiki into new namespaces was **not built** |
 | Cache lock / Redis | `adapters/real.py RedisCache` | Single-flight lock semantics (SET NX EX) never run against Redis |
+| Browser UI | `frontend/` | Type-checked (`tsc`) and `next build` succeeds, but no page was ever opened or clicked in a browser; no UI/E2E tests exist (Appendix B level "E2E" is not built). Glass fallbacks, keyboard use and contrast are untested |
+| SSE live tail / EventSource | `app/logs/page.tsx`, `routes/observability.py` | The generator and listeners are unit-tested; the browser EventSource path was not exercised |
+| Postgres-only features | `db/triggers.py`, `jobs/reconciler.py` | Partial unique index, `FOR UPDATE SKIP LOCKED`, PG trigger functions, `percentile_cont`/partitioning (replaced by Python percentile) never ran |
+| M1.4 | — | Skipped by instruction: golden records and Wiki review are yours. A format + validator exists (`scripts/validate_golden.py`) |
