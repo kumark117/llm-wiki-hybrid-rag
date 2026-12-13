@@ -5,7 +5,7 @@ import importlib
 
 from fastapi import FastAPI
 
-MODULES = ["health", "auth", "settings", "ingestion", "jobs", "wiki"]  # later milestones add more
+MODULES = ["health", "auth", "settings", "ingestion", "jobs", "wiki", "query"]  # later milestones add more
 
 
 def register(app: FastAPI) -> None:

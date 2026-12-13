@@ -17,3 +17,5 @@ Nothing in this list was executed. The offline suite uses fakes only. Verify eac
 | Package versions | `docs/versions.md` | Only versions of installed packages were recorded; provider SDK versions were not looked up (no network checks done) |
 | import-linter | `pyproject.toml` contracts | Cannot run here (blocked DLL); replaced by `tests/test_architecture.py` |
 | mypy | — | Blocked by application control; pyright used instead |
+| Streaming | `rag/graph.py: generate` | Tokens are emitted after the complete reply (citations need the full response). `ChatModel.stream` exists on the port and in `AnthropicChat` but is not used by the graph |
+| Prompt caching (CE-14) | `real.py` | No `cache_control` is sent yet; nothing to verify without a key. Listed as planned in `docs/context-register.md` |

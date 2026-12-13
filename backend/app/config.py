@@ -74,6 +74,10 @@ class RuntimeConfig(BaseModel):
     model_lint_max_usd: float = 1.0
     rule_lint: bool = True
     abstention_threshold: float | None = None
+    answer_style: str = ""
+    model_retries: int = 2
+    model_timeout_seconds: float = 120.0
+    retry_backoff_seconds: float = 0.5
     cache_enabled: bool = False
     cache_ttl_seconds: int = 3600
     max_files: int = 5000

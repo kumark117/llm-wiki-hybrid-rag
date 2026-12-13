@@ -64,7 +64,7 @@ class InMemoryVectorStore:
                 continue
             scored.append((id_, sum(a * b for a, b in zip(vector, vec, strict=False))))
         scored.sort(key=lambda x: (-x[1], x[0]))
-        return [s for s in scored[:top_k] if s[1] > 0]
+        return scored[:top_k]  # like a real vector DB: nearest neighbours even when similarity is low
 
     async def count(self, namespace: str) -> int:
         return len(self.ns.get(namespace, {}))

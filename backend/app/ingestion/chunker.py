@@ -27,7 +27,16 @@ class RawChunk:
 
 
 def make_header(repo: str, path: str, title: str) -> str:
-    """Situating header placed in front of the text that is embedded (CE-02)."""
+    """Situating header placed in front of the text that is embedded.
+
+    CONTEXT-ENG: CE-02 (situating header on every chunk)
+    Enters the window : ``repo | path | symbol`` text in front of each chunk when it is embedded and keyword-indexed
+    Kept out          : nothing; it is added, never removed
+    Why               : a chunk that cannot be understood alone retrieves badly
+    Fails how         : wrong titles -> check the chunk snapshot test
+    Evidence          : tests/test_m11_ingestion.py::test_ingestion_activates_index_with_traceable_chunks
+    Settings          : none
+    """
     return f"repo: {repo} | path: {path} | {title}"
 
 
