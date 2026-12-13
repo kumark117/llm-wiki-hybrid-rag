@@ -10,3 +10,5 @@ node_modules/
 .next/
 *.db
 golden/
+tools/*.log
+tools/node_modules/
