@@ -1,0 +1,19 @@
+# Unverified — written but never run against a real service
+
+Nothing in this list was executed. The offline suite uses fakes only. Verify each item when keys exist
+(see "Adding your keys" in `docs/PROGRESS.md`).
+
+| Area | File | What is unverified |
+|---|---|---|
+| Anthropic chat | `backend/app/adapters/real.py` `AnthropicChat` | `search_result` block shape, citation parsing, `output_config.effort` field name, thinking/`max_tokens` headroom, model ids `claude-sonnet-5-5` / `claude-opus-5-5` / `claude-haiku-5-5`, streaming, which sampling params are accepted (none are sent) |
+| Judge | `real.py` `AnthropicJudge` | Opus call and plain-text reply |
+| RAGAS spike (M1.0) | `backend/scripts/ragas_spike.py`, `app/adapters/ragas_adapter.py` | Not run. `RagasEvaluator` only records the version of an installed `ragas`; scoring is done by our judge wrapper (design §9.2 fallback). Whether RAGAS itself works with Opus 5.5 is unknown; ragas is not installed |
+| Voyage | `real.py` `VoyageEmbedding`, `VoyageReranker` | REST endpoints, `output_dimension`, `input_type`, response shape, `rerank-3` / `voyage-code-4` availability |
+| Pinecone | `real.py` `PineconeStore` | Index creation (not done), namespace delete, metadata filters, `describe_index_stats` shape |
+| Redis | `real.py` `RedisCache`; compose `redis` | Never started (Docker daemon was off) |
+| SAQ | `real.py` `SaqQueue`; `backend/app/jobs/worker.py` | Queue/worker API, Windows behaviour, scheduling |
+| PostgreSQL | `app/db/triggers.py` (PG branch), Alembic on PG, partial unique indexes, full-text/trigram | All tests ran on SQLite. Keyword search is an in-process fake (`InMemoryLexicalStore`); the PostgreSQL tsvector/pg_trgm adapter is not written |
+| Docker Compose | `docker-compose.yml` | Never started |
+| Package versions | `docs/versions.md` | Only versions of installed packages were recorded; provider SDK versions were not looked up (no network checks done) |
+| import-linter | `pyproject.toml` contracts | Cannot run here (blocked DLL); replaced by `tests/test_architecture.py` |
+| mypy | — | Blocked by application control; pyright used instead |

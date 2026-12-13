@@ -1,0 +1,14 @@
+# Progress
+
+Owner override (13 Dec 2026): build M1.0–M1.3, M1.5, M2.1–M2.3 without approval stops; skip M1.4 (owner's content work);
+fakes only; no paid calls, no Pinecone index, nothing sent to providers.
+
+## Done
+- **M1.0** skeleton: ports + fakes, config, Alembic, IDs/logs/redaction/spans, login+CSRF, Next.js glass shell, `check.sh`. 17 tests green. RAGAS spike: code written (judge wrapper), NOT run (no key) — see UNVERIFIED.md.
+(updated after each milestone)
+
+## Decisions
+- Tests run on SQLite (aiosqlite) because the Docker daemon was off and RAM is ~6 GB with <1 GB free. PostgreSQL-specific parts are listed in UNVERIFIED.md.
+- `uv run pytest` and mypy / import-linter are blocked by Windows application control: use `python -m pytest`, pyright, and `tests/test_architecture.py`.
+- Keyword search is an in-memory fake behind the `LexicalStore` port; PostgreSQL full-text adapter is not built.
+- Branch per milestone, each created from the previous one; nothing merged to `main`.

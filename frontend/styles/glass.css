@@ -1,0 +1,33 @@
+/* Glass design tokens (Appendix A §11). Glass only on nav, panels, dialogs, cards; tables/code/logs are solid. */
+:root {
+  --bg1: #0b1226; --bg2: #121a3a; --text: #f1f4ff; --text2: #b7c0e0; --border: rgba(255,255,255,.14);
+  --glass: rgba(255,255,255,.08); --glass-raised: rgba(255,255,255,.12); --solid: #141c3a;
+  --repo: #22d3ee; --wiki: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --err: #f87171; --radius: 16px; --u: 8px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--text); font: 15px/1.5 system-ui, sans-serif;
+  background: radial-gradient(900px 500px at 10% 0%, rgba(34,211,238,.18), transparent),
+              radial-gradient(800px 500px at 90% 10%, rgba(167,139,250,.2), transparent),
+              linear-gradient(160deg, var(--bg1), var(--bg2)); min-height: 100vh; }
+a { color: var(--repo); }
+.glass { background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: var(--radius); padding: calc(var(--u)*2); }
+.raised { background: var(--glass-raised); backdrop-filter: blur(24px); }
+.solid { background: var(--solid); border: 1px solid var(--border); border-radius: calc(var(--radius)/2); padding: var(--u); overflow: auto; }
+@media (prefers-reduced-transparency: reduce) { .glass, .raised { background: var(--solid); backdrop-filter: none; } }
+@supports not (backdrop-filter: blur(1px)) { .glass, .raised { background: var(--solid); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+nav.side { position: fixed; inset: 0 auto 0 0; width: 210px; margin: var(--u); display: flex; flex-direction: column; gap: 4px; }
+nav.side a { color: var(--text); text-decoration: none; padding: 6px 10px; border-radius: 10px; }
+nav.side a:hover, nav.side a:focus-visible, nav.side a.active { background: var(--glass-raised); outline: none; }
+main { margin-left: 234px; padding: calc(var(--u)*2); display: grid; gap: calc(var(--u)*2); }
+h1 { margin: 0 0 var(--u); font-size: 22px; } h2 { font-size: 17px; margin: 0 0 var(--u); }
+button, input, textarea, select { font: inherit; color: var(--text); background: rgba(255,255,255,.1); border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px; }
+button { cursor: pointer; } button:hover, button:focus-visible { background: var(--glass-raised); }
+button.danger { border-color: var(--err); } textarea { width: 100%; min-height: 80px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; border: 1px solid; }
+.badge.repository { color: var(--repo); border-color: var(--repo); } .badge.wiki { color: var(--wiki); border-color: var(--wiki); }
+.muted { color: var(--text2); } .err { color: var(--err); } .okc { color: var(--ok); } .warn { color: var(--warn); }
+.bar { height: 10px; background: rgba(255,255,255,.12); border-radius: 99px; overflow: hidden; } .bar > i { display: block; height: 100%; background: var(--repo); }
+pre { white-space: pre-wrap; margin: 0; }
+.row { display: flex; gap: var(--u); flex-wrap: wrap; align-items: center; }
