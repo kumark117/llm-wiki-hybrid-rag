@@ -193,3 +193,58 @@ async def audit_rows(s: Db, _: AdminUser, document_id: str | None = None, operat
              "message": a.message, "document_id": a.document_id, "version_id": a.version_id, "job_id": a.job_id, "run_id": a.run_id,
              "build_id": a.build_id, "duration_ms": a.duration_ms, "model": a.model, "input_tokens": a.input_tokens,
              "output_tokens": a.output_tokens, "details": a.details} for a in (await s.execute(q)).scalars()]
+
+
+# -- builder (M1.2b) -------------------------------------------------------------------------------------------------
+from app.wiki import builder  # noqa: E402
+
+
+class BuildIn(BaseModel):
+    repository_id: str
+
+
+class PlanIn(BaseModel):
+    plan: list[dict[str, Any]]
+
+
+class ApproveIn(BaseModel):
+    version_ids: list[str] | None = None
+    build_id: str | None = None
+
+
+@router.post("/build", status_code=201)
+async def start_build(body: BuildIn, s: Db, deps: DepsDep, user: AdminUser) -> dict[str, Any]:
+    """Plan the pages (one model call) and show the cost estimate. Nothing is written yet."""
+    b = await builder.plan_build(deps, s, body.repository_id, user.username)
+    return await builder.build_view(s, b.id)
+
+
+@router.put("/build/{build_id}/plan")
+async def edit_plan(build_id: str, body: PlanIn, s: Db, deps: DepsDep, _: AdminUser) -> dict[str, Any]:
+    """Rename, drop or add planned pages."""
+    await builder.update_plan(deps, s, build_id, body.plan)
+    return await builder.build_view(s, build_id)
+
+
+@router.post("/build/{build_id}/approve-plan", status_code=202)
+async def approve_plan(build_id: str, s: Db, deps: DepsDep, user: AdminUser) -> dict[str, str]:
+    """Approve the plan; the writing job starts."""
+    return {"job_id": await builder.approve_plan(deps, s, build_id, user.username)}
+
+
+@router.get("/build/{build_id}")
+async def get_build(build_id: str, s: Db, _: AdminUser) -> dict[str, Any]:
+    """Build status and the draft review queue."""
+    return await builder.build_view(s, build_id)
+
+
+@router.post("/drafts/approve", status_code=202)
+async def approve_drafts(body: ApproveIn, s: Db, deps: DepsDep, user: AdminUser) -> dict[str, Any]:
+    """Approve one draft, several, or a whole build."""
+    return {"version_ids": await builder.approve_drafts(deps, s, body.version_ids, body.build_id, user.username)}
+
+
+@router.post("/drafts/reject")
+async def reject_drafts(body: ApproveIn, s: Db, deps: DepsDep, user: AdminUser) -> dict[str, int]:
+    """Reject drafts."""
+    return {"rejected": await builder.reject_drafts(deps, s, body.version_ids or [], user.username)}

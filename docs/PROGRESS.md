@@ -11,6 +11,8 @@ fakes only; no paid calls, no Pinecone index, nothing sent to providers.
 
 - **M1.2** Wiki: seed, versions, two-phase publish, links/backlinks, `wiki_audit` (append-only), Wiki + Wiki Activity screens. 45 tests green.
 
+- **M1.2b** builder: rulebook, plan+estimate+edit, per-page writing, no-model verification, review queue, approve/reject. 58 tests green.
+
 ## Decisions
 - Tests run on SQLite (aiosqlite) because the Docker daemon was off and RAM is ~6 GB with <1 GB free. PostgreSQL-specific parts are listed in UNVERIFIED.md.
 - `uv run pytest` and mypy / import-linter are blocked by Windows application control: use `python -m pytest`, pyright, and `tests/test_architecture.py`.
