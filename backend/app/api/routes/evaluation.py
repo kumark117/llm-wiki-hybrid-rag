@@ -107,3 +107,29 @@ async def promote_baseline(run_id: str, body: BaselineIn, s: Db, user: AdminUser
     r.is_baseline = True
     r.config = {**r.config, "baseline_reason": body.reason, "baseline_by": user.username}
     return {"id": r.id, "baseline": True}
+
+
+# -- dataset editor (M2.2) -------------------------------------------------------------------------------------------
+@router.get("/golden-dataset-versions/{version_id}/items")
+async def list_items(version_id: str, s: Db, _: AdminUser) -> list[dict[str, Any]]:
+    return [{"id": i.record_id, "question": i.question, "reference_answer": i.reference_answer, "reference_sources": i.reference_sources, "category": i.category,
+             "tags": i.tags, "active": i.active} for i in await golden.items_of(s, version_id, active_only=False)]
+
+
+@router.put("/golden-dataset-versions/{version_id}/items")
+async def put_item(version_id: str, body: golden.GoldenRecord, s: Db, _: AdminUser) -> dict[str, str]:
+    """Add or replace a record in an unfrozen version."""
+    await golden.edit_item(s, version_id, body)
+    return {"id": body.id}
+
+
+@router.delete("/golden-dataset-versions/{version_id}/items/{record_id}")
+async def deactivate(version_id: str, record_id: str, s: Db, _: AdminUser) -> dict[str, str]:
+    await golden.deactivate_item(s, version_id, record_id)
+    return {"status": "deactivated"}
+
+
+@router.post("/golden-dataset-versions/{version_id}/copy", status_code=201)
+async def copy_version(version_id: str, s: Db, _: AdminUser) -> dict[str, Any]:
+    v = await golden.copy_version(s, version_id)
+    return {"version_id": v.id, "number": v.number}

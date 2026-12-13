@@ -7,6 +7,7 @@ cited ID is missing here, if a row here has no code reference, or if a public fu
 |---|---|---|
 | CE-01 | Structure-aware chunking with line ranges | `ingestion/chunker.py: chunk_text` |
 | CE-02 | Situating header on every chunk | `ingestion/chunker.py: make_header` |
+| CE-03 | Query normalisation; Haiku standalone rewrite | `context/history.py: standalone_request`, `rag/history.py` |
 | CE-04 | Parallel, separated retrieval with provenance | `retrieval/repository_agent.py`, `retrieval/wiki_agent.py`, `retrieval/common.py` |
 | CE-05 | Rank-based fusion (RRF, k=60) inside each agent | `retrieval/common.py: rrf` |
 | CE-06 | Cross-source dedup keeping Wiki provenance | `retrieval/dedup.py: dedup` |
@@ -17,6 +18,7 @@ cited ID is missing here, if a row here has no code reference, or if a public fu
 | CE-11 | Evidence is data, never instructions | `context/request.py: build_answer_request` |
 | CE-12 | Low-evidence abstention | `context/assembly.py: should_abstain` |
 | CE-13 | Context manifest per run | `context/assembly.py: build_manifest` |
+| CE-15 | Bounded, summarised conversation history | `context/history.py: fit_history, summary_request` |
 | CE-16 | One-hop Wiki link expansion, capped | `retrieval/wiki_agent.py` |
 | CE-17 | Budgeted, recorded source selection per page-writing call | `wiki/builder.py: gather_sources` |
 | CE-18 | Repository over Wiki when they disagree | `context/request.py` (fixed preamble) |
@@ -28,6 +30,4 @@ cited ID is missing here, if a row here has no code reference, or if a public fu
 
 | ID | Technique | Milestone |
 |---|---|---|
-| CE-03 | Query normalisation and standalone rewrite | M2.2 |
 | CE-14 | Stable-prefix prompt caching | adapter code is UNVERIFIED (needs a real key) |
-| CE-15 | Bounded, summarised conversation history | M2.2 |

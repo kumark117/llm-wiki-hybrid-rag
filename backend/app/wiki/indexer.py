@@ -125,4 +125,8 @@ async def index_version(deps: Deps, version_id: str, *, job_id: str | None = Non
             s.add(WikiIndexRecord(version_id=version_id, job_id=job_id, status="failed", error=type(exc).__name__, namespace=namespace))
             await s.commit()
         raise
+    if deps.config.rule_lint:  # rule checks run after each publish batch (free); only one lint at a time
+        from app.wiki.upkeep import queue_lint  # noqa: PLC0415
+
+        await queue_lint(deps, "rule")
     return {"status": "succeeded", "chunks": len(rows), "slug": slug}

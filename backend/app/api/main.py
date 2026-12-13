@@ -19,6 +19,7 @@ from app.observability import ids
 from app.observability.logging import setup_logging
 
 log = logging.getLogger("app.api")
+MAX_BODY_BYTES = 5 * 1024 * 1024
 
 
 def envelope(code: str, message: str, details: dict | None = None, status: int = 400) -> JSONResponse:  # type: ignore[type-arg]
@@ -69,6 +70,21 @@ def create_app(deps: Deps | None = None, *, init_schema: bool = False) -> FastAP
                                        "x_status": response.status_code,
                                        "x_duration_ms": round((time.perf_counter() - start) * 1000, 1)})
             return response
+
+    @app.middleware("http")
+    async def hardening(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        """Request-size limit (5 MiB) and security headers on every response."""
+        length = request.headers.get("content-length")
+        if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
+            resp: Response = envelope("payload_too_large", f"Request body is larger than {MAX_BODY_BYTES // (1024 * 1024)} MiB", status=413)
+        else:
+            resp = await call_next(request)
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        if not request.url.path.startswith("/api/docs") and not request.url.path.startswith("/api/openapi"):
+            resp.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        return resp
 
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:

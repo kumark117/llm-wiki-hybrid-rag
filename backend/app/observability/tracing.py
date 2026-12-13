@@ -21,6 +21,12 @@ class Tracer:
         self.buffer: list[dict[str, Any]] = []
         self.maxlen = maxlen
         self.dropped = 0
+        self.capture_until: dt.datetime | None = None  # local debug flag: capture question/answer text (off by default)
+
+    @property
+    def capturing(self) -> bool:
+        """True while the debug capture flag is on and not expired."""
+        return bool(self.capture_until and self.capture_until > dt.datetime.now(dt.UTC))
 
     @asynccontextmanager
     async def span(self, name: str, component: str = "", **attrs: Any) -> AsyncIterator[dict[str, Any]]:

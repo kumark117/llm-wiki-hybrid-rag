@@ -73,6 +73,9 @@ class RuntimeConfig(BaseModel):
     model_lint_interval_days: int = 7
     model_lint_max_usd: float = 1.0
     rule_lint: bool = True
+    model_lint: bool = True
+    auto_refresh_drafts: bool = False
+    commentary_prompt_version: int = 1
     abstention_threshold: float | None = None
     answer_style: str = ""
     model_retries: int = 2

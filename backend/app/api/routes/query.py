@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.api.deps import AnyUser, Db, DepsDep
-from app.db.models import ContextManifestRow, QueryFeedback, QueryRun, QuerySource
+from app.db.models import ContextManifestRow, Conversation, QueryFeedback, QueryRun, QuerySource
 from app.domain.errors import Forbidden, NotFound
 from app.rag.engine import run_query, stream_query, validate_question
 from app.rag.state import QueryOptions
@@ -52,6 +52,23 @@ async def query(body: QueryIn, request: Request, deps: DepsDep, user: AnyUser) -
                     yield ": keepalive\n\n"
         return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
     return JSONResponse(await run_query(deps, user.id, body.question, opts))
+
+
+@router.get("/conversations")
+async def conversations(s: Db, user: AnyUser, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
+    """Your own threads, most recently used first."""
+    q = select(Conversation).where(Conversation.user_id == user.id).order_by(Conversation.updated_at.desc()).limit(min(limit, 200)).offset(offset)
+    return [{"id": c.id, "title": c.title, "updated_at": c.updated_at.isoformat(), "has_summary": bool(c.summary)} for c in (await s.execute(q)).scalars()]
+
+
+@router.get("/conversations/{conversation_id}")
+async def conversation(conversation_id: str, s: Db, user: AnyUser) -> dict[str, Any]:
+    """Open a thread (owner only)."""
+    c = await s.get(Conversation, conversation_id)
+    if c is None or c.user_id != user.id:
+        raise NotFound("Conversation not found")
+    runs = (await s.execute(select(QueryRun).where(QueryRun.conversation_id == c.id).order_by(QueryRun.created_at))).scalars()
+    return {"id": c.id, "title": c.title, "summary": c.summary, "turns": [_run_view(r) for r in runs]}
 
 
 def _run_view(r: QueryRun) -> dict[str, Any]:
@@ -100,3 +117,33 @@ async def feedback(run_id: str, body: FeedbackIn, s: Db, user: AnyUser) -> dict[
     await _own_run(s, run_id, user)
     s.add(QueryFeedback(run_id=run_id, user_id=user.id, helpful=body.helpful, reason=body.reason))
     return {"status": "ok"}
+
+
+# -- M2.2: user evaluation and Save to Wiki --------------------------------------------------------------------------
+from app.evaluation import user_eval  # noqa: E402
+from app.wiki import save as wiki_save  # noqa: E402
+
+
+@router.post("/query/{run_id}/evaluate", status_code=202)
+async def evaluate_run(run_id: str, deps: DepsDep, user: AnyUser) -> Any:
+    """Queue (or reuse) an evaluation of this run's stored answer and contexts. Never re-retrieves."""
+    return await user_eval.request_evaluation(deps, run_id, user.id, user.role)
+
+
+@router.post("/query/{run_id}/save-to-wiki", status_code=201)
+async def save_to_wiki(run_id: str, s: Db, deps: DepsDep, user: AnyUser) -> dict[str, str]:
+    """Turn an answer into a draft Wiki page (needs admin approval to go live)."""
+    return await wiki_save.save_answer(deps, s, run_id, user.id, user.role, user.username)
+
+
+@router.get("/evaluations/{evaluation_id}")
+async def evaluation_result(evaluation_id: str, s: Db, user: AnyUser) -> dict[str, Any]:
+    """Status and result of a user evaluation (owner or admin)."""
+    from app.db.models import EvaluationResult  # noqa: PLC0415
+
+    row = await s.get(EvaluationResult, evaluation_id)
+    if row is None:
+        raise NotFound("Evaluation not found")
+    if row.user_id != user.id and user.role != "admin":
+        raise Forbidden("Not your evaluation")
+    return user_eval.view(row)

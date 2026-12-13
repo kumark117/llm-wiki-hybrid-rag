@@ -248,3 +248,32 @@ async def approve_drafts(body: ApproveIn, s: Db, deps: DepsDep, user: AdminUser)
 async def reject_drafts(body: ApproveIn, s: Db, deps: DepsDep, user: AdminUser) -> dict[str, int]:
     """Reject drafts."""
     return {"rejected": await builder.reject_drafts(deps, s, body.version_ids or [], user.username)}
+
+
+# -- lint (M2.2) -----------------------------------------------------------------------------------------------------
+from sqlalchemy import select as _select  # noqa: E402
+
+from app.db.models import WikiLintFinding  # noqa: E402
+
+
+class LintIn(BaseModel):
+    kind: str = "rule"  # rule | model | both
+
+
+@router.post("/lint", status_code=202)
+async def run_lint(body: LintIn, s: Db, deps: DepsDep, user: AdminUser) -> dict[str, Any]:
+    """Start a lint run by hand. Model checks stop at the spend cap (settings)."""
+    if body.kind not in ("rule", "model", "both"):
+        from app.domain.errors import ValidationFailed  # noqa: PLC0415
+
+        raise ValidationFailed("kind must be rule, model or both")
+    await s.commit()
+    jid, _ = await submit_job(deps, "wiki_lint", {"kind": body.kind, "force": True}, created_by=user.id)
+    return {"job_id": jid}
+
+
+@router.get("/lint/{run_id}")
+async def lint_report(run_id: str, s: Db, _: AdminUser) -> list[dict[str, Any]]:
+    """Findings of one lint run, each marked rule_check / checked_against_source / not_checked."""
+    rows = (await s.execute(_select(WikiLintFinding).where(WikiLintFinding.run_id == run_id).order_by(WikiLintFinding.created_at))).scalars()
+    return [{"kind": f.kind, "document_id": f.document_id, "basis": f.check_basis, "message": f.message} for f in rows]

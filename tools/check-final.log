@@ -1,0 +1,36 @@
+== ruff
+All checks passed!
+== pyright (mypy is blocked on this laptop by Windows application control)
+c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\adapters\ragas_adapter.py
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\adapters\ragas_adapter.py:62:16 - warning: Import "ragas" could not be resolved (reportMissingImports)
+c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\adapters\real.py
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\adapters\real.py:33:16 - warning: Import "anthropic" could not be resolved (reportMissingImports)
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\adapters\real.py:78:16 - warning: Import "anthropic" could not be resolved (reportMissingImports)
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\adapters\real.py:128:14 - warning: Import "pinecone" could not be resolved (reportMissingImports)
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\adapters\real.py:153:16 - warning: Import "redis.asyncio" could not be resolved (reportMissingImports)
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\adapters\real.py:178:14 - warning: Import "saq" could not be resolved (reportMissingImports)
+c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\observability\sink.py
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\observability\sink.py:48:23 - warning: Cannot access attribute "rowcount" for class "Result[*tuple[Any, ...]]"
+    Attribute "rowcount" is unknown (reportAttributeAccessIssue)
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\observability\sink.py:48:49 - warning: Cannot access attribute "rowcount" for class "Result[*tuple[Any, ...]]"
+    Attribute "rowcount" is unknown (reportAttributeAccessIssue)
+c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\rag\graph.py
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\rag\graph.py:194:35 - warning: "usage" is not a known attribute of "None" (reportOptionalMemberAccess)
+  c:\Users\LENOVO\Desktop\Syed poc\LLM-WIKI-Hybrid-RAG\backend\app\rag\graph.py:236:33 - warning: Argument of type "Node" cannot be assigned to parameter "action" of type "StateNode[NodeInputT@add_node, None]" in function "add_node"
+    Type "Node" is not assignable to type "StateNode[NodeInputT@add_node, None]"
+      "FunctionType" is not assignable to "Runnable[NodeInputT@add_node, Any]"
+      Type "Node" is not assignable to type "(state: NodeInputT@add_node) -> Any"
+        Missing keyword parameter "state"
+          Position-only parameter mismatch; parameter "state" is not position-only
+          Position-only parameter mismatch; expected 1 but received 0
+      Type "Node" is not assignable to type "(state: NodeInputT@add_node, config: RunnableConfig) -> Any"
+        Missing keyword parameter "state"
+    ... (reportArgumentType)
+0 errors, 10 warnings, 0 informations
+== pytest (includes tests/test_architecture.py)
+........................................................................ [ 49%]
+........................................................................ [ 98%]
+..                                                                       [100%]
+146 passed in 178.65s (0:02:58)
+== tsc
+ALL CHECKS PASSED

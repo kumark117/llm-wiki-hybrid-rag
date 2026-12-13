@@ -8,11 +8,12 @@ from typing import Any
 from sqlalchemy import update
 
 from app.container import Deps
-from app.db.models import QueryRun
+from app.db.models import Conversation, QueryRun
 from app.domain.errors import AppError, ValidationFailed
 from app.domain.tokens import count_tokens
 from app.observability import ids
 from app.rag.graph import build_graph
+from app.rag.history import check_conversation
 from app.rag.state import QueryOptions
 
 log = logging.getLogger("app.rag")
@@ -34,17 +35,24 @@ async def stream_query(deps: Deps, user_id: str, question: str, options: QueryOp
     cfg = options.cfg or deps.config
     question = validate_question(deps, question, cfg.question_tokens)
     run_id = ids.new_id()
+    if options.conversation_id:
+        await check_conversation(deps, options.conversation_id, user_id)
     async with deps.sessions() as s:
+        if not options.conversation_id and options.extra.get("conversation", True) and user_id != "evaluation":
+            conv = Conversation(user_id=user_id, title=question[:80])
+            s.add(conv)
+            await s.flush()
+            options.conversation_id = conv.id
         s.add(QueryRun(id=run_id, user_id=user_id, question=question, conversation_id=options.conversation_id, status="running",
                        retrieval_mode=options.mode or cfg.retrieval_mode, config_fingerprint=cfg.fingerprint(), model=cfg.answer_model,
                        trace_id=ids.get("trace_id") or "", request_id=ids.get("request_id") or ""))
         await s.commit()
-    yield {"event": "run", "data": {"run_id": run_id, "trace_id": ids.get("trace_id")}}
+    yield {"event": "run", "data": {"run_id": run_id, "trace_id": ids.get("trace_id"), "conversation_id": options.conversation_id}}
     graph = build_graph(deps)
     final: dict[str, Any] | None = None
     with ids.bind(run_id=run_id):
         try:
-            async with deps.tracer.span("rag.query", "rag", run_id=run_id):
+            async with deps.tracer.span("rag.query", "rag", run_id=run_id, **({"question": question} if deps.tracer.capturing else {})):
                 async for mode, chunk in graph.astream({"run_id": run_id, "user_id": user_id, "question": question, "options": options,
                                                         "warnings": [], "timings": {}}, stream_mode=["custom", "values"]):
                     if mode == "custom":
@@ -60,7 +68,13 @@ async def stream_query(deps: Deps, user_id: str, question: str, options: QueryOp
             yield {"event": "error", "data": {"run_id": run_id, "code": getattr(exc, "code", "internal_error"), "message": msg}}
             return
     assert final is not None
-    yield {"event": "result", "data": final}
+    if options.conversation_id:
+        async with deps.sessions() as s:
+            conv = await s.get(Conversation, options.conversation_id)
+            if conv is not None:
+                conv.updated_at = deps.now()
+                await s.commit()
+    yield {"event": "result", "data": {**final, "conversation_id": options.conversation_id}}
 
 
 async def run_query(deps: Deps, user_id: str, question: str, options: QueryOptions | None = None) -> dict[str, Any]:

@@ -144,3 +144,46 @@ async def freeze(s: AsyncSession, version_id: str, *, used: bool = False) -> Gol
     v.frozen = True
     v.used = v.used or used
     return v
+
+
+async def edit_item(s: AsyncSession, version_id: str, record: GoldenRecord) -> GoldenDatasetItem:
+    """Add or replace one record in an UNFROZEN version (dataset editor). Frozen versions are refused by a database trigger."""
+    v = await s.get(GoldenDatasetVersion, version_id)
+    if v is None:
+        raise NotFound("Dataset version not found")
+    if v.frozen:
+        raise Conflict("This version is frozen. Create a new version to edit.")
+    existing = (await s.execute(select(GoldenDatasetItem).where(GoldenDatasetItem.version_id == version_id, GoldenDatasetItem.record_id == record.id))).scalar_one_or_none()
+    data = record.model_dump(exclude={"id"})
+    if existing is None:
+        existing = GoldenDatasetItem(version_id=version_id, record_id=record.id, **data)
+        s.add(existing)
+    else:
+        for k, val in data.items():
+            setattr(existing, k, val)
+        existing.active = True
+    await s.flush()
+    return existing
+
+
+async def deactivate_item(s: AsyncSession, version_id: str, record_id: str) -> None:
+    """Deactivate (not delete) a record in an unfrozen version."""
+    v = await s.get(GoldenDatasetVersion, version_id)
+    if v is None:
+        raise NotFound("Dataset version not found")
+    if v.frozen:
+        raise Conflict("This version is frozen. Create a new version to edit.")
+    it = (await s.execute(select(GoldenDatasetItem).where(GoldenDatasetItem.version_id == version_id, GoldenDatasetItem.record_id == record_id))).scalar_one_or_none()
+    if it is None:
+        raise NotFound("Record not found")
+    it.active = False
+
+
+async def copy_version(s: AsyncSession, version_id: str) -> GoldenDatasetVersion:
+    """New unfrozen version holding a copy of the active records of an existing one."""
+    v = await s.get(GoldenDatasetVersion, version_id)
+    if v is None:
+        raise NotFound("Dataset version not found")
+    recs = [GoldenRecord(id=i.record_id, question=i.question, reference_answer=i.reference_answer, reference_sources=i.reference_sources, category=i.category,
+                         tags=i.tags, author=i.author, written_on=i.written_on, notes=i.notes) for i in await items_of(s, version_id)]
+    return await new_version(s, v.dataset_id, recs)

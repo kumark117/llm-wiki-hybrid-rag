@@ -19,6 +19,7 @@ from app.context.request import build_answer_request
 from app.db.models import ContextManifestRow, QueryRun, QuerySource
 from app.domain.errors import ProviderError
 from app.domain.models import AgentResult
+from app.domain.pricing import cost_usd
 from app.rag import cache as qcache
 from app.rag import history as hist
 from app.rag.state import QState
@@ -140,17 +141,22 @@ def build_graph(deps: Deps) -> Any:
         cfg = state["cfg"]
         req = build_answer_request(state["standalone"], state["assembly"].included, cfg, state.get("history") or None)
         last: Exception | None = None
-        for attempt in range(cfg.model_retries + 1):
-            try:
-                resp = await asyncio.wait_for(deps.chat.complete(req), cfg.model_timeout_seconds)
-                break
-            except (ProviderError, TimeoutError) as exc:
-                last = exc
-                if isinstance(exc, ProviderError) and not exc.transient:
-                    raise
-                await asyncio.sleep(cfg.retry_backoff_seconds * (2 ** attempt))
-        else:
-            raise ProviderError("The model did not respond in time" if isinstance(last, TimeoutError) else "The model call kept failing") from last
+        async with deps.tracer.span("model.answer", "llm", model=cfg.answer_model, effort=cfg.effort, max_tokens=cfg.answer_max_tokens) as attrs:
+            for attempt in range(cfg.model_retries + 1):
+                try:
+                    resp = await asyncio.wait_for(deps.chat.complete(req), cfg.model_timeout_seconds)
+                    break
+                except (ProviderError, TimeoutError) as exc:
+                    last = exc
+                    attrs["retries"] = attempt + 1
+                    if isinstance(exc, ProviderError) and not exc.transient:
+                        raise
+                    await asyncio.sleep(cfg.retry_backoff_seconds * (2 ** attempt))
+            else:
+                raise ProviderError("The model did not respond in time" if isinstance(last, TimeoutError) else "The model call kept failing") from last
+            u = resp.usage
+            attrs.update(input_tokens=u.input_tokens, output_tokens=u.output_tokens, thinking_tokens=u.thinking_tokens, cache_read_tokens=u.cache_read_tokens,
+                         cache_write_tokens=u.cache_write_tokens, cost_usd=round(cost_usd(resp.model or cfg.answer_model, u), 6), retries=attrs.get("retries", 0))
         writer = get_stream_writer()
         for i in range(0, len(resp.text), 24):  # token events; citations need the full response (see docs/UNVERIFIED.md)
             writer({"event": "token", "data": {"text": resp.text[i:i + 24]}})

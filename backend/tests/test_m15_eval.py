@@ -169,7 +169,8 @@ async def test_report_has_per_sample_diffs_interval_and_verdict(client, deps, wo
     assert set(rep["judgement"]) == {"context_recall", "faithfulness"} and isinstance(rep["spec_mean_target_met"], bool)
     assert "generated" in rep["wiki_passages_by_origin"] or "seeded" in rep["wiki_passages_by_origin"]
     assert rep["abstentions"] == {"vector_only": 0, "hybrid": 0}
-    items = (await client.get(f"/api/v1/evaluations/runs/{(await client.get('/api/v1/evaluations/runs')).json()[0]['id']}/items")).json()
+    run = next(r for r in (await client.get("/api/v1/evaluations/runs")).json() if r["mode"] == "hybrid")
+    items = (await client.get(f"/api/v1/evaluations/runs/{run['id']}/items")).json()
     assert items and {"answer", "metrics", "retrieval", "sources"} <= set(items[0])
 
 
