@@ -11,6 +11,7 @@ from app.jobs.runner import run_job
 def load_handlers() -> None:
     """Import every module that registers job handlers."""
     import app.ingestion.pipeline  # noqa: F401, PLC0415
+    import app.wiki.indexer  # noqa: F401, PLC0415
 
 
 async def run_pending(deps: Deps, limit: int = 1000) -> int:

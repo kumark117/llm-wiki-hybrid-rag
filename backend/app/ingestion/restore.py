@@ -10,7 +10,7 @@ import logging
 from sqlalchemy import select
 
 from app.container import Deps
-from app.db.models import ChunkRow, IndexVersion, WikiDocument
+from app.db.models import ChunkRow, IndexVersion
 from app.ingestion.pipeline import embed_with_cache
 
 log = logging.getLogger("app.ingestion")
@@ -23,10 +23,8 @@ async def restore_indexes(deps: Deps) -> int:
         namespaces: dict[str, list[ChunkRow]] = {}
         for iv in (await s.execute(select(IndexVersion).where(IndexVersion.status == "active"))).scalars():
             namespaces[iv.namespace] = list((await s.execute(select(ChunkRow).where(ChunkRow.index_version_id == iv.id))).scalars())
-        for vid in (await s.execute(select(WikiDocument.indexed_version_id).where(WikiDocument.indexed_version_id.is_not(None)))).scalars():
-            rows = list((await s.execute(select(ChunkRow).where(ChunkRow.wiki_version_id == vid))).scalars())
-            if rows:
-                namespaces.setdefault(rows[0].namespace, []).extend(rows)
+        for r in (await s.execute(select(ChunkRow).where(ChunkRow.corpus == "wiki"))).scalars():
+            namespaces.setdefault(r.namespace, []).append(r)
         for ns, rows in namespaces.items():
             if await deps.vector.count(ns) == len(rows):
                 continue
