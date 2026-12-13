@@ -87,3 +87,7 @@ reportReturnType = "warning"
 reportAssignmentType = "warning"
 reportGeneralTypeIssues = "warning"
 reportInvalidTypeForm = "warning"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLC0415", "BLE001"]
+"scripts/*" = ["PLC0415"]

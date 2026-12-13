@@ -7,8 +7,12 @@ fakes only; no paid calls, no Pinecone index, nothing sent to providers.
 - **M1.0** skeleton: ports + fakes, config, Alembic, IDs/logs/redaction/spans, login+CSRF, Next.js glass shell, `check.sh`. 17 tests green. RAGAS spike: code written (judge wrapper), NOT run (no key) — see UNVERIFIED.md.
 (updated after each milestone)
 
+- **M1.1** ingestion: scan/chunk/secret-scan/golden-guard/cached embeddings/new namespace/verify/activate, dry run, job runner+worker, settings API. 33 tests green.
+
 ## Decisions
 - Tests run on SQLite (aiosqlite) because the Docker daemon was off and RAM is ~6 GB with <1 GB free. PostgreSQL-specific parts are listed in UNVERIFIED.md.
 - `uv run pytest` and mypy / import-linter are blocked by Windows application control: use `python -m pytest`, pyright, and `tests/test_architecture.py`.
 - Keyword search is an in-memory fake behind the `LexicalStore` port; PostgreSQL full-text adapter is not built.
 - Branch per milestone, each created from the previous one; nothing merged to `main`.
+- Chunking runs in `asyncio.to_thread`, not a process pool (simpler on Windows; revisit if CPU-bound on big repos).
+- Transient provider errors retry immediately up to `max_attempts` (3); backoff is not implemented in the in-process worker.

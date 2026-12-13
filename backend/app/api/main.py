@@ -37,7 +37,17 @@ def create_app(deps: Deps | None = None, *, init_schema: bool = False) -> FastAP
         setup_logging(d.redactor, d.log_buffer)
         if init_schema or d.settings.database_url.startswith("sqlite"):
             await create_schema(d.engine)
+        worker = None
+        if hasattr(d.queue, "take"):  # demo mode: no Redis, run jobs in this process
+            from app.ingestion.restore import restore_indexes  # noqa: PLC0415
+            from app.jobs.worker import LocalWorker  # noqa: PLC0415
+
+            await restore_indexes(d)
+            worker = LocalWorker(d)
+            worker.start()
         yield
+        if worker:
+            await worker.stop()
         await d.engine.dispose()
 
     app = FastAPI(title="llm-wiki-hyb-rag", version="1.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")

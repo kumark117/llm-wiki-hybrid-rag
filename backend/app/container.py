@@ -20,6 +20,7 @@ from app.domain.ports import (
     Reranker,
     VectorStore,
 )
+from app.observability.events import EventBus
 from app.observability.logging import LogBuffer
 from app.observability.redact import Redactor
 from app.observability.tracing import Tracer
@@ -48,7 +49,7 @@ class Deps:
     log_buffer: LogBuffer
     clock: Callable[[], dt.datetime] = field(default=lambda: dt.datetime.now(dt.UTC))
     prompts_dir: Path = Path(__file__).parent / "context" / "prompts"
-    job_handlers: dict[str, Callable[..., object]] = field(default_factory=dict)
+    events: EventBus = field(default_factory=EventBus)
     process: str = "api"
 
     def now(self) -> dt.datetime:
