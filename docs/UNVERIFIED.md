@@ -19,3 +19,5 @@ Nothing in this list was executed. The offline suite uses fakes only. Verify eac
 | mypy | — | Blocked by application control; pyright used instead |
 | Streaming | `rag/graph.py: generate` | Tokens are emitted after the complete reply (citations need the full response). `ChatModel.stream` exists on the port and in `AnthropicChat` but is not used by the graph |
 | Prompt caching (CE-14) | `real.py` | No `cache_control` is sent yet; nothing to verify without a key. Listed as planned in `docs/context-register.md` |
+| Embedding rebuild (§7.6) | `routes/settings.py` | Embedding model/dimension changes are stored as a pending configuration; the rebuild job that re-embeds the repository and Wiki into new namespaces was **not built** |
+| Cache lock / Redis | `adapters/real.py RedisCache` | Single-flight lock semantics (SET NX EX) never run against Redis |

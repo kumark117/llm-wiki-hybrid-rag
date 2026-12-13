@@ -83,3 +83,49 @@ async def list_ingestion_jobs(s: Db, _: AdminUser, limit: int = 50, offset: int 
     q = select(BackgroundJob).where(BackgroundJob.kind.in_(["ingestion", "ingestion_preview"])).order_by(BackgroundJob.created_at.desc())
     return [{"id": j.id, "kind": j.kind, "status": j.status, "progress": j.progress, "result": j.result, "error": j.error,
              "created_at": j.created_at.isoformat()} for j in (await s.execute(q.limit(min(limit, 200)).offset(offset))).scalars()]
+
+
+# -- cleanup, rollback and cache control (M2.1) ----------------------------------------------------------------------
+from app.ingestion import cleanup as cleanup_svc  # noqa: E402
+
+
+class CleanupIn(BaseModel):
+    dry_run: bool = True
+    confirm: bool = False
+
+
+class RollbackIn(BaseModel):
+    index_version_id: str
+
+
+@router.post("/index/cleanup")
+async def index_cleanup(body: CleanupIn, s: Db, deps: DepsDep, user: AdminUser) -> dict[str, Any]:
+    """Preview (default) or run the stale-vector cleanup. Deleting needs ``dry_run=false`` AND ``confirm=true``."""
+    plan = await cleanup_svc.plan_cleanup(deps, s)
+    plan.pop("_orphans")
+    if body.dry_run or not body.confirm:
+        return {"dry_run": True, **plan}
+    await s.commit()
+    jid, _ = await submit_job(deps, "cleanup", {}, created_by=user.id)
+    return {"dry_run": False, "job_id": jid, **plan}
+
+
+@router.post("/repositories/{repo_id}/rollback")
+async def rollback_index(repo_id: str, body: RollbackIn, s: Db, deps: DepsDep, _: AdminUser) -> dict[str, str]:
+    """Roll the active index back to a retained version."""
+    await cleanup_svc.rollback(deps, s, repo_id, body.index_version_id)
+    return {"status": "active", "index_version_id": body.index_version_id}
+
+
+@router.post("/cache/clear")
+async def clear_cache(s: Db, deps: DepsDep, _: AdminUser) -> dict[str, int]:
+    """Clear cached answers (CACHE-007)."""
+    from sqlalchemy import delete as sa_delete  # noqa: PLC0415
+
+    from app.db.models import CacheEntry  # noqa: PLC0415
+
+    keys = list((await s.execute(select(CacheEntry.full_key))).scalars())
+    for k in keys:
+        await deps.cache.delete(k)
+    await s.execute(sa_delete(CacheEntry))
+    return {"cleared": len(keys)}

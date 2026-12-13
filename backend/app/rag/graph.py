@@ -207,6 +207,7 @@ def build_graph(deps: Deps) -> Any:
         if state.get("cached"):
             c = state["cached"]
             assert c is not None
+            await qcache.record_hit(deps, state)
             return {"result": {**c, "run_id": state["run_id"], "cache_status": "hit"}, "answer": c["answer"], "status": c["status"]}
         warnings = list(dict.fromkeys(state.get("warnings", [])))
         asm, repo, wiki = state["assembly"], state["repo"], state["wiki"]

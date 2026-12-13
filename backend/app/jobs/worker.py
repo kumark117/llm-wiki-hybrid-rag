@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 
 from app.container import Deps
+from app.jobs.reconciler import reconcile
 from app.jobs.runner import run_job
 
 
@@ -37,8 +38,13 @@ class LocalWorker:
         self.task = asyncio.create_task(self._loop())
 
     async def _loop(self) -> None:
+        await reconcile(self.deps)  # recover jobs left over from a previous run
+        ticks = 0
         while True:
             await run_pending(self.deps)
+            ticks += 1
+            if ticks % 25 == 0:
+                await reconcile(self.deps)
             await asyncio.sleep(self.interval)
 
     async def stop(self) -> None:

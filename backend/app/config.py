@@ -80,6 +80,7 @@ class RuntimeConfig(BaseModel):
     retry_backoff_seconds: float = 0.5
     cache_enabled: bool = False
     cache_ttl_seconds: int = 3600
+    heartbeat_timeout_seconds: float = 90.0
     max_files: int = 5000
     max_file_bytes: int = 1_000_000
     log_retention_days: int = 7

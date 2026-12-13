@@ -6,9 +6,10 @@ from typing import Any
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from app.api.deps import AdminUser, AnyUser, Db
+from app.api.deps import AdminUser, AnyUser, Db, DepsDep
 from app.db.models import BackgroundJob, IngestionJobEvent
 from app.domain.errors import Forbidden, NotFound
+from app.jobs.reconciler import cancel_job, retry_job
 
 router = APIRouter(tags=["jobs"])
 
@@ -49,3 +50,21 @@ async def job_events(job_id: str, s: Db, user: AnyUser) -> list[dict[str, Any]]:
         raise Forbidden("Not your job")
     rows = (await s.execute(select(IngestionJobEvent).where(IngestionJobEvent.job_id == job_id).order_by(IngestionJobEvent.id))).scalars()
     return [{"ts": e.ts.isoformat(), "stage": e.stage, "message": e.message, "details": e.details} for e in rows]
+
+
+@router.post("/jobs/{job_id}/cancel")
+async def cancel(job_id: str, deps: DepsDep, s: Db, _: AdminUser) -> dict[str, str]:
+    """Cancel a queued job now, or ask a running one to stop at its next safe checkpoint."""
+    if await s.get(BackgroundJob, job_id) is None:
+        raise NotFound("Job not found")
+    await s.commit()
+    return {"status": await cancel_job(deps, job_id)}
+
+
+@router.post("/jobs/{job_id}/retry")
+async def retry(job_id: str, deps: DepsDep, s: Db, _: AdminUser) -> dict[str, str]:
+    """Re-queue a failed or cancelled job."""
+    if await s.get(BackgroundJob, job_id) is None:
+        raise NotFound("Job not found")
+    await s.commit()
+    return {"status": await retry_job(deps, job_id)}

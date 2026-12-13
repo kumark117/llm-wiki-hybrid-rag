@@ -43,7 +43,7 @@ async def query(body: QueryIn, request: Request, deps: DepsDep, user: AnyUser) -
 
         raise ValidationFailed("retrieval_mode must be vector_only or hybrid")
     validate_question(deps, body.question, deps.config.question_tokens)
-    opts = QueryOptions(mode=body.retrieval_mode, conversation_id=body.conversation_id)
+    opts = QueryOptions(mode=body.retrieval_mode, conversation_id=body.conversation_id, extra={"role": user.role})
     if body.stream or "text/event-stream" in request.headers.get("accept", ""):
         async def gen() -> AsyncIterator[str]:
             async for ev in stream_query(deps, user.id, body.question, opts):
