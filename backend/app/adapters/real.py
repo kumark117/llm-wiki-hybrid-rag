@@ -85,6 +85,23 @@ class AnthropicJudge:
         return "".join(getattr(b, "text", "") for b in msg.content)
 
 
+async def _voyage_post(path: str, key: str, body: dict[str, Any], timeout: float) -> httpx.Response:
+    """POST to Voyage, waiting and retrying on HTTP 429 (an account without a payment method is limited to 3 requests a minute)."""
+    r: httpx.Response | None = None
+    for attempt in range(5):
+        async with httpx.AsyncClient(timeout=timeout) as c:
+            r = await c.post(f"https://api.voyageai.com/v1/{path}", headers={"Authorization": f"Bearer {key}"}, json=body)
+        if r.status_code != 429 or attempt == 4:
+            break
+        try:
+            wait = float(r.headers.get("retry-after", "21"))
+        except ValueError:
+            wait = 21.0
+        await asyncio.sleep(min(max(wait, 5.0), 65.0))
+    assert r is not None
+    return r
+
+
 class VoyageEmbedding:
     """EmbeddingProvider on Voyage's REST API (voyage-code-4, 1024 dimensions)."""
 
@@ -93,14 +110,12 @@ class VoyageEmbedding:
 
     async def embed(self, texts: Sequence[str], *, kind: str = "document") -> list[list[float]]:
         out: list[list[float]] = []
-        async with httpx.AsyncClient(timeout=60) as c:
-            for i in range(0, len(texts), 64):
-                r = await c.post("https://api.voyageai.com/v1/embeddings", headers={"Authorization": f"Bearer {self._key}"},
-                                 json={"input": list(texts[i:i + 64]), "model": self.model, "input_type": kind,
-                                       "output_dimension": self.dimension})
-                if r.status_code >= 400:
-                    raise ProviderError(f"Voyage embeddings HTTP {r.status_code}", transient=r.status_code in (429, 500, 502, 503))
-                out += [d["embedding"] for d in r.json()["data"]]
+        for i in range(0, len(texts), 64):
+            r = await _voyage_post("embeddings", self._key, {"input": list(texts[i:i + 64]), "model": self.model, "input_type": kind,
+                                                            "output_dimension": self.dimension}, 60)
+            if r.status_code >= 400:
+                raise ProviderError(f"Voyage embeddings HTTP {r.status_code}", transient=r.status_code in (429, 500, 502, 503))
+            out += [d["embedding"] for d in r.json()["data"]]
         return out
 
 
@@ -113,9 +128,7 @@ class VoyageReranker:
         self.name, self._key = model, api_key
 
     async def rerank(self, query: str, candidates: Sequence[Candidate]) -> list[tuple[Candidate, float]]:
-        async with httpx.AsyncClient(timeout=30) as c:
-            r = await c.post("https://api.voyageai.com/v1/rerank", headers={"Authorization": f"Bearer {self._key}"},
-                             json={"query": query, "documents": [x.text for x in candidates], "model": self.name})
+        r = await _voyage_post("rerank", self._key, {"query": query, "documents": [x.text for x in candidates], "model": self.name}, 30)
         if r.status_code >= 400:
             raise ProviderError(f"Voyage rerank HTTP {r.status_code}")
         return sorted(((candidates[d["index"]], d["relevance_score"]) for d in r.json()["data"]), key=lambda x: -x[1])

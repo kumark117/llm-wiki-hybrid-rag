@@ -234,3 +234,19 @@ async def test_cleanup_dry_run_keeps_rollback_target_and_referenced_versions(cli
     assert (await ask(client, Q, admin))["status"] in ("ok", "partial")
     async with deps.sessions() as s:
         assert (await s.execute(select(QueryRun).order_by(QueryRun.created_at.desc()))).scalars().first().index_version_id == by[3].id
+
+
+async def test_restart_rebuilds_the_keyword_index_even_when_vectors_are_intact(deps, tmp_path):
+    """Found live: with real Pinecone the counts matched, so the in-process keyword index stayed empty after a restart."""
+    from app.ingestion.restore import restore_indexes  # noqa: PLC0415
+    from tests.fixtures import make_repo  # noqa: PLC0415
+    from tests.test_m11_ingestion import ingest, register  # noqa: PLC0415
+
+    rid = await register(deps, make_repo(tmp_path / "repo"))
+    await ingest(deps, rid)
+    ns = next(iter(deps.lexical.ns))  # type: ignore[attr-defined]
+    assert await deps.lexical.search(ns, "load_config", 3)
+    deps.lexical.ns.clear()  # type: ignore[attr-defined]  a restart empties the in-process index; the vectors are untouched
+    assert not await deps.lexical.search(ns, "load_config", 3)
+    await restore_indexes(deps)
+    assert await deps.lexical.search(ns, "load_config", 3)

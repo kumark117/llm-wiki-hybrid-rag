@@ -251,3 +251,13 @@ async def test_judged_metrics_can_be_limited_to_the_two_the_verdict_needs(client
     assert set(rep["intervals"]) == {"faithfulness", "context_recall"} and rep["verdict"] in ("pass", "fail", "inconclusive")
     run = next(r for r in (await client.get("/api/v1/evaluations/runs")).json() if r["mode"] == "hybrid")
     assert {"faithfulness", "context_recall"} <= set(run["aggregate"]) and "answer_relevancy" not in run["aggregate"]
+
+
+async def test_a_dense_search_outage_is_degraded_not_an_abstention(client, deps, world):
+    """Found live: Voyage rate-limited every query embedding; the runs were counted as real abstentions in the verdict."""
+    deps.embedder.fail = True  # type: ignore[attr-defined]
+    pair_id, _ = await compare(client, deps, world)
+    rep = (await client.get(f"/api/v1/evaluations/comparisons/{pair_id}")).json()
+    assert rep["pairs_compared"] + len(rep["excluded_degraded"]) == 6
+    assert rep["abstentions"] == {"vector_only": 0, "hybrid": 0} or len(rep["excluded_degraded"]) > 0
+    assert rep["verdict"] != "pass"

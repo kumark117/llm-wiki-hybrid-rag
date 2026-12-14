@@ -146,7 +146,7 @@ async def _evaluate_item(deps: Deps, cfg: Any, run_id: str, mode: str, it: Any, 
             res = await run_query(deps, "evaluation", it.question, opts)
         except Exception as exc:  # noqa: BLE001 - recorded as degraded, retried
             res = {"status": "failed", "error": type(exc).__name__, "run_id": None}
-        degraded = res.get("status") in ("partial", "failed") or any("fallback" in w for w in res.get("warnings", []))
+        degraded = res.get("status") in ("partial", "failed") or any("fallback" in w or "failed" in w.lower() for w in res.get("warnings", []))  # a provider outage is not an abstention
     abstained = res.get("status") == "abstained"
     ranked = res.get("ranked", [])
     async with deps.sessions() as s:
