@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
-from app.bootstrap import build_deps
+from app.bootstrap import build_deps, load_saved_config
 from app.container import Deps
 from app.db.schema import create_schema
 from app.domain.errors import AppError
@@ -38,6 +38,7 @@ def create_app(deps: Deps | None = None, *, init_schema: bool = False) -> FastAP
         setup_logging(d.redactor, d.log_buffer)
         if init_schema or d.settings.database_url.startswith("sqlite"):
             await create_schema(d.engine)
+        await load_saved_config(d)
         worker = None
         if hasattr(d.queue, "take"):  # demo mode: no Redis, run jobs in this process
             from app.ingestion.restore import restore_indexes  # noqa: PLC0415

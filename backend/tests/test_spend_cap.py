@@ -88,3 +88,17 @@ async def test_a_failed_ledger_write_is_kept_counted_and_written_later(deps):
     guard.sessions = real_sessions
     assert await guard.flush() == 0  # the next chance: it is written
     assert (await guard.summary())["spent_usd"] == 0.5 and guard._pending_usd() == 0.0
+
+
+async def test_a_saved_cap_takes_effect_at_once_and_survives_a_restart(client, deps):
+    """Found live: a cap saved in Settings did not reach the guard, and was forgotten on restart."""
+    from app.bootstrap import load_saved_config  # noqa: PLC0415
+
+    h = await login(client, "admin")
+    r = await client.put("/api/v1/settings", json={"changes": {"spend_cap_usd": 7.0}, "reason": "owner decision"}, headers=h)
+    assert r.status_code == 200
+    assert (await client.get("/api/v1/spend")).json()["cap_usd"] == 7.0
+    deps.config = RuntimeConfig()  # simulate a restart: back to the code default
+    assert deps.config.spend_cap_usd == 3.0
+    assert await load_saved_config(deps) is True
+    assert deps.config.spend_cap_usd == 7.0
