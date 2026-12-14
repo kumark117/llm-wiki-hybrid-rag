@@ -29,7 +29,7 @@ Each question costs about US$0.03. Checked on 2026-12-14: for the first question
 Say plainly where that rationale comes from: the design seed page, which we wrote from reading the code. That is exactly what a Wiki is for (knowledge that is not in the code), but it means the design-question gains depend on what people put in the Wiki.
 
 **5. The measurement (2.5 min), Evaluation screen**
-Open the saved comparison (32 questions, both modes, nothing excluded):
+On the Evaluation screen, scroll to **Report** and click the newest button labelled **32 questions · pass**. Do not click the two older buttons: one is a 4-question trial, and the other is a first trial that Voyage's rate limit broke (it shows refusals and a fail). The saved comparison (32 questions, both modes, nothing excluded) shows a side-by-side table:
 
 | Measure | Repository only | With Wiki | Gain |
 |---|---|---|---|
