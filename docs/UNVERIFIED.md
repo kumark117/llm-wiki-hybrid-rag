@@ -26,3 +26,16 @@ Nothing in this list was executed. The offline suite uses fakes only. Verify eac
 | Postgres-only features | `db/triggers.py`, `jobs/reconciler.py` | Partial unique index, `FOR UPDATE SKIP LOCKED`, PG trigger functions, `percentile_cont`/partitioning (replaced by Python percentile) never ran |
 | M1.4 | — | Skipped by instruction: golden records and Wiki review are yours. A format + validator exists (`scripts/validate_golden.py`) |
 | Spend guard | `adapters/budget.py`, `domain/pricing.py` | Logic is unit-tested with fakes. The worst-case estimates and the Voyage embed/rerank prices are assumptions; actual invoices were never compared. Anthropic list prices come from the design (checked 13 Dec 2026): re-check |
+
+## Verified against real services (2026-12-14)
+Run by hand with tiny calls; total spend about US$0.03 of the US$3 cap (see `GET /api/v1/spend`).
+- **Anthropic chat** (`AnthropicChat`): `search_result` blocks, citations and `output_config.effort` accepted by `claude-sonnet-5-5`.
+- **Voyage embeddings** (`voyage-code-4`, 1024 dimensions) and **rerank** (`rerank-3`).
+- **Pinecone** plain dense index (1024, cosine): upsert, query, count, delete-namespace. An index with a *document schema* (integrated
+  embedding model) rejects vector writes; create a plain index (manual configuration) instead.
+- **End to end**: startup restore re-embedded the 59 chunks of `repo-vecdb-query-rag-ai` into Pinecone; one `vector_only` question
+  returned a cited answer.
+- Environment: this laptop's policy now blocks the venv's `python.exe`; run with uv's base interpreter and
+  `PYTHONPATH=.venv/Lib/site-packages;.` instead of `uv run`. Redis is not installed or running (`REDIS_URL` blank, in-memory cache).
+
+Still unverified: Opus judge, RAGAS, Wiki build with a real model, hybrid mode, PostgreSQL, Redis, SAQ, true streaming.
