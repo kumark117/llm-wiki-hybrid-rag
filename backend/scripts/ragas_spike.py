@@ -11,8 +11,8 @@ _sys.path.insert(0, str(_P(__file__).resolve().parent.parent))  # run from anywh
 
 import asyncio
 
-from app.adapters.ragas_adapter import JudgeWrapperEvaluator
 from app.adapters.budget import BudgetedJudge, SpendGuard
+from app.adapters.ragas_adapter import JudgeWrapperEvaluator
 from app.adapters.real import AnthropicJudge, _key
 from app.config import RuntimeConfig, Settings
 from app.db.base import make_engine, make_sessionmaker

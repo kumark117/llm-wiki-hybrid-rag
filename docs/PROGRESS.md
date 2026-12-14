@@ -35,3 +35,11 @@ fakes only; no paid calls, no Pinecone index, nothing sent to providers.
 - Streaming of answer tokens happens after the full reply (citations need the complete response).
 - 2026-12-14 owner decisions: first repository to index = `kumark117/repo-vecdb-query-rag-ai` (indexed with fakes: 22 files, 59 chunks, namespace `repo-6fa789bb-v1`); owner consented to sending **that repository's** contents to Voyage and Anthropic once keys exist. Still waiting for: keys (Anthropic, Voyage, Pinecone), the Pinecone index, judge-model confirmation, spending limits, seed-file locations.
 - 2026-12-14 owner decisions: judge = Claude Opus 5.5; **hard total spend cap US$3** (enforced by `app/adapters/budget.py`, ledger `spend_ledger`, `GET /api/v1/spend`; Voyage prices in `domain/pricing.py` are deliberate high-side assumptions); Wiki seeds = `docs/requirements.md`, `README.md`, `docs/design.md` (note: they describe this project, not the indexed repo); adapter fixes wait for the Pinecone key.
+- 2026-12-14 (later): keys were supplied, so the real adapters were run. **Verified live**: Anthropic chat with citations, Voyage embeddings and rerank,
+  Pinecone (needs a *plain* dense index; the owner's first index had a document schema and rejected vector writes, so `llm-wiki-hyb-rag` was created at the
+  owner's yes), the Opus judge, a real Wiki build (15 pages, US$0.24, all verified, approved), and a full comparison (32 draft golden records, verdict
+  **pass**; see UNVERIFIED.md). Cap raised by the owner to **US$7** (saved setting, reloaded at start-up). Seeds are stand-ins written from the target repo's
+  source in `docs/seeds/`, because its own README is Next.js boilerplate. Voyage needs a payment method on the account (3 requests a minute without one).
+  Bugs found only by real runs and fixed with tests: spend ledger write lost under SQLite locking; model JSON in code fences; saved settings not reaching the
+  guard or surviving restart; keyword index empty after restart; provider outages counted as abstentions; Voyage 429 not retried; correctness judge prompt
+  too strict for longer answers (v2 prompt, re-judged).
