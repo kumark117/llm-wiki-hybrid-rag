@@ -39,3 +39,13 @@ Run by hand with tiny calls; total spend about US$0.03 of the US$3 cap (see `GET
   `PYTHONPATH=.venv/Lib/site-packages;.` instead of `uv run`. Redis is not installed or running (`REDIS_URL` blank, in-memory cache).
 
 Still unverified: Opus judge, RAGAS, Wiki build with a real model, hybrid mode, PostgreSQL, Redis, SAQ, true streaming.
+
+### Added later the same day
+- **Opus 5.5 judge through the evaluator** (`scripts/ragas_spike.py`, 3 samples x 5 metrics = 15 calls, US$0.017): scores were sensible
+  (correct answer 1.0; unsupported claim faithfulness 0.0; reference-based metrics return none without a reference). Note this is our
+  judge-wrapper evaluator, not the `ragas` package itself, which is not installed.
+- **Wiki build with the real model**: 15 pages planned and written (US$0.24), all passed the no-model verification; approved and
+  live. The model lint also ran once.
+- Fixed from live runs: the spend guard could lose a ledger write under SQLite locking (now queued and counted at once); model JSON
+  replies in code fences (tolerant `extract_json`).
+Still unverified: the golden-set comparison on real providers (`hybrid` mode), PostgreSQL, Redis, SAQ, true streaming.
