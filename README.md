@@ -1,6 +1,6 @@
 # LLM Wiki + Hybrid RAG (localhost demo)
 
-A multi-agent RAG demo over a code repository: Agent 1 searches the repository, Agent 2 searches an LLM Wiki that Claude writes and you approve.
+A hybrid RAG demo over a code repository: Agent 1 searches the repository, Agent 2 searches an LLM Wiki that Claude writes and you approve.
 It measures whether the Wiki helps (`vector_only` vs `hybrid`) and makes every answer explainable.
 Clean requirements: `Requirements-Spec.md`. Docs: `docs/PROGRESS.md` (what is done), `docs/UNVERIFIED.md` (what was never run against a real service), `docs/learn/` (one note per milestone),
 `docs/design.md`, `docs/context-register.md`, build prompt `llm-wiki-Hyb-RAG.prompt.md`.
