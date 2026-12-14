@@ -17,7 +17,9 @@ METRIC_PROMPTS = {
     "answer_relevancy": "How well does ANSWER address QUESTION? Reply JSON {\"score\": 0..1}.",
     "context_precision": "What fraction of CONTEXT passages is useful for answering QUESTION? Reply JSON {\"score\": 0..1}.",
     "context_recall": "What fraction of the statements in REFERENCE can be found in CONTEXT? Reply JSON {\"score\": 0..1}.",
-    "answer_correctness": "How well does ANSWER agree with REFERENCE? Reply JSON {\"score\": 0..1}.",
+    # v2: v1 ("how well does ANSWER agree with REFERENCE") scored correct but longer answers about 0.2; extra correct detail must not cost points.
+    "answer_correctness": ("What fraction of the facts in REFERENCE does ANSWER state correctly? Extra correct detail in ANSWER is fine and must NOT "
+                           "lower the score; only missing or contradicted REFERENCE facts do. Reply JSON {\"score\": 0..1}."),
 }
 NEEDS_REFERENCE = {"context_recall", "answer_correctness"}
 
@@ -25,7 +27,7 @@ NEEDS_REFERENCE = {"context_recall", "answer_correctness"}
 class JudgeWrapperEvaluator:
     """Scores metrics with one judge call each and strict JSON parsing."""
 
-    name, version = "judge-wrapper", "1"
+    name, version = "judge-wrapper", "2"
 
     def __init__(self, judge: JudgeModel) -> None:
         self.judge = judge

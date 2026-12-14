@@ -49,3 +49,12 @@ Still unverified: Opus judge, RAGAS, Wiki build with a real model, hybrid mode, 
 - Fixed from live runs: the spend guard could lose a ledger write under SQLite locking (now queued and counted at once); model JSON
   replies in code fences (tolerant `extract_json`).
 Still unverified: the golden-set comparison on real providers (`hybrid` mode), PostgreSQL, Redis, SAQ, true streaming.
+
+### First real comparison (2026-12-14)
+32 draft golden records (written by Claude, not yet reviewed by the owner) x `vector_only` / `hybrid`, Wiki of 15 generated + 3 seeded pages,
+judge Opus 5.5 via the judge-wrapper evaluator v2, metrics faithfulness / context_recall / answer_correctness. Verdict: **pass**
+(faithfulness +0.29, context recall +0.22, answer correctness +0.05 with intervals above 0). Total cost about US$2.4.
+- The v1 correctness prompt scored correct, longer answers about 0.2; v2 ("extra correct detail is fine") re-judged the stored answers
+  (`scripts/rejudge_correctness.py`); v1 scores are kept as `answer_correctness_v1`.
+- Caveat: the golden set and the three seed pages were written by the same author from the same reading of the repo; the owner chose not to edit the golden set.
+- Voyage needs a payment method on the account (otherwise 3 requests a minute); 429s are now retried with a wait.
