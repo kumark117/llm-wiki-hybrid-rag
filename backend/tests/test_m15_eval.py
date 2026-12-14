@@ -236,3 +236,18 @@ async def test_user_cannot_use_evaluation_admin_api(client, deps):
     h = await login(client, "user")
     assert (await client.get("/api/v1/evaluations/golden-datasets")).status_code == 403
     assert (await client.post("/api/v1/evaluations/comparisons", json={"dataset_version_id": "x"}, headers=h)).status_code == 403
+
+
+async def test_judged_metrics_can_be_limited_to_the_two_the_verdict_needs(client, deps, world):
+    """Cost control: 5 judge calls per answer is the main expense; the verdict only uses faithfulness and context_recall."""
+    two = {"eval_metrics": ["faithfulness", "context_recall"]}
+    est = (await client.post("/api/v1/evaluations/comparisons", json={"dataset_version_id": world["version_id"], "cfg_overrides": two}, headers=world["admin"])).json()["estimate"]
+    full = (await client.post("/api/v1/evaluations/comparisons", json={"dataset_version_id": world["version_id"]}, headers=world["admin"])).json()["estimate"]
+    assert est["judge_calls"] == 24 and full["judge_calls"] == 60 and est["usd_judge"] < full["usd_judge"]
+    bad = await client.post("/api/v1/evaluations/comparisons", json={"dataset_version_id": world["version_id"], "cfg_overrides": {"eval_metrics": ["faithfulness"]}}, headers=world["admin"])
+    assert bad.status_code == 422  # the verdict needs context_recall as well
+    pair_id, _ = await compare(client, deps, world, cfg_overrides=two)
+    rep = (await client.get(f"/api/v1/evaluations/comparisons/{pair_id}")).json()
+    assert set(rep["intervals"]) == {"faithfulness", "context_recall"} and rep["verdict"] in ("pass", "fail", "inconclusive")
+    run = next(r for r in (await client.get("/api/v1/evaluations/runs")).json() if r["mode"] == "hybrid")
+    assert {"faithfulness", "context_recall"} <= set(run["aggregate"]) and "answer_relevancy" not in run["aggregate"]

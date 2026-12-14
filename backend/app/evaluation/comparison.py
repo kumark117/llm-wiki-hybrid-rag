@@ -33,12 +33,12 @@ MODES = ("vector_only", "hybrid")
 DEGRADED_RETRIES = 2
 
 
-def estimate_cost(deps: Deps, n_records: int) -> dict[str, Any]:
+def estimate_cost(deps: Deps, n_records: int, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     """Rough cost estimate shown before launch. Not measured: record the real cost on the first run."""
-    c = deps.config
+    c = deps.config.model_copy(update=overrides or {})
     answers = estimate_usd(c.answer_model, c.evidence_tokens + 1500, 1200) * n_records * 2
-    judge = estimate_usd(c.judge_model, 3500, 300) * len(METRICS) * n_records * 2
-    return {"records": n_records, "answer_calls": n_records * 2, "judge_calls": len(METRICS) * n_records * 2,
+    judge = estimate_usd(c.judge_model, 3500, 300) * len(c.eval_metrics) * n_records * 2
+    return {"records": n_records, "answer_calls": n_records * 2, "judge_calls": len(c.eval_metrics) * n_records * 2, "metrics": c.eval_metrics,
             "usd_answers": round(answers, 2), "usd_judge": round(judge, 2), "usd_total": round(answers + judge, 2), "measured": False,
             "note": "list-price estimate, not measured; thinking tokens bill as output so real cost can be higher"}
 
@@ -54,6 +54,15 @@ async def make_snapshot(s: AsyncSession, deps: Deps) -> WikiSnapshot:
     return snap
 
 
+def _check_metrics(overrides: dict[str, Any] | None) -> None:
+    """A metric list must be known names and keep the two the verdict is built on."""
+    ms = (overrides or {}).get("eval_metrics")
+    if ms is None:
+        return
+    if not set(ms) <= set(METRICS) or not {"faithfulness", "context_recall"} <= set(ms):
+        raise ValidationFailed("eval_metrics must be known metric names and include faithfulness and context_recall", {"known": METRICS})
+
+
 async def start_comparison(deps: Deps, s: AsyncSession, dataset_version_id: str, *, confirm: bool, cfg_overrides: dict[str, Any] | None = None,
                            snapshot_id: str | None = None, user: str = "") -> dict[str, Any]:
     """Validate, show the cost estimate, and (only when confirmed) freeze the dataset and queue the job."""
@@ -65,7 +74,8 @@ async def start_comparison(deps: Deps, s: AsyncSession, dataset_version_id: str,
     items = await gold.items_of(s, dataset_version_id)
     if not items:
         raise ValidationFailed("The dataset version has no active records")
-    est = estimate_cost(deps, len(items))
+    _check_metrics(cfg_overrides)
+    est = estimate_cost(deps, len(items), cfg_overrides)
     with_refs = sum(1 for i in items if i.reference_answer.strip())
     if not confirm:
         return {"needs_confirmation": True, "estimate": est, "records_with_reference": with_refs}
@@ -98,7 +108,7 @@ async def comparison_handler(deps: Deps, ctx: JobContext, payload: dict[str, Any
         await s.flush()
         runs = {}
         base_config = {**cfg.model_dump(), "snapshot_id": snap.id, "index_version_id": payload["index_version_id"], "evaluator": deps.evaluator.name,
-                       "evaluator_version": deps.evaluator.version, "metrics": METRICS, "dataset_version_id": payload["dataset_version_id"]}
+                       "evaluator_version": deps.evaluator.version, "metrics": cfg.eval_metrics, "dataset_version_id": payload["dataset_version_id"]}
         for mode in MODES:
             r = EvaluationRun(kind="comparison", dataset_version_id=payload["dataset_version_id"], mode=mode, pair_id=pair.id, config=base_config,
                               snapshot_id=snap.id, index_version_id=payload["index_version_id"], status="running")
@@ -146,7 +156,7 @@ async def _evaluate_item(deps: Deps, cfg: Any, run_id: str, mode: str, it: Any, 
                 "via": x["via"]} for x in res.get("sources", [])]
     scores: dict[str, Any] = {}
     if not degraded:
-        scores = await deps.evaluator.score({"question": it.question, "answer": res.get("answer", ""), "contexts": ctxs, "reference": it.reference_answer}, METRICS)
+        scores = await deps.evaluator.score({"question": it.question, "answer": res.get("answer", ""), "contexts": ctxs, "reference": it.reference_answer}, cfg.eval_metrics)
     ret = M.retrieval_metrics([r for r in ranked if not r["decision"].startswith("dup_of")], it.reference_sources)
     ret_budget = M.retrieval_metrics([r for r in ranked if r["decision"] == "included"], it.reference_sources)
     async with deps.sessions() as s:
@@ -160,7 +170,8 @@ async def _evaluate_item(deps: Deps, cfg: Any, run_id: str, mode: str, it: Any, 
 async def _aggregate(s: AsyncSession, run_id: str) -> dict[str, Any]:
     rows = list((await s.execute(select(EvaluationItemResult).where(EvaluationItemResult.run_id == run_id))).scalars())
     out: dict[str, Any] = {"records": len(rows), "abstained": sum(r.abstained for r in rows), "degraded": sum(r.degraded for r in rows)}
-    for m in METRICS:
+    run_row = await s.get(EvaluationRun, run_id)
+    for m in (run_row.config.get("metrics") if run_row else None) or METRICS:
         vals = [r.metrics[m] for r in rows if not r.degraded and r.metrics.get(m) is not None]
         out[m] = {"mean": sum(vals) / len(vals) if vals else None, "n": len(vals)}
     for m in ("recall_at_k", "mrr"):
@@ -191,10 +202,11 @@ async def report(s: AsyncSession, pair_id: str) -> dict[str, Any]:
     excluded = sorted(k for k in ra if ra[k].degraded or rb[k].degraded)
     pairs = [k for k in sorted(ra) if k not in excluded]
     per_sample = []
-    diffs: dict[str, list[float]] = {m: [] for m in METRICS}
+    metrics = a.config.get("metrics") or METRICS
+    diffs: dict[str, list[float]] = {m: [] for m in metrics}
     for k in pairs:
         row: dict[str, Any] = {"record_id": k, "abstained": {"vector_only": ra[k].abstained, "hybrid": rb[k].abstained}, "diff": {}}
-        for m in METRICS:
+        for m in metrics:
             x, y = ra[k].metrics.get(m), rb[k].metrics.get(m)
             if x is None or y is None:
                 continue

@@ -47,6 +47,8 @@ class RuntimeConfig(BaseModel):
     retrieval_mode: str = "hybrid"  # vector_only | hybrid
     lexical: bool = True
     evidence_tokens: int = 8000
+    # Judged metrics for the Wiki comparison. The verdict needs faithfulness and context_recall; the others only add cost (5 judge calls per answer).
+    eval_metrics: list[str] = ["faithfulness", "answer_relevancy", "context_precision", "context_recall", "answer_correctness"]
     system_tokens: int = 800
     question_tokens: int = 600
     history_tokens: int = 1500
