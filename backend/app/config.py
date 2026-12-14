@@ -72,6 +72,7 @@ class RuntimeConfig(BaseModel):
     wiki_source_tokens: int = 30000
     model_lint_interval_days: int = 7
     model_lint_max_usd: float = 1.0
+    spend_cap_usd: float = 3.0  # hard cap on ALL paid provider calls, enforced by the spend guard (owner decision 2026-12-14)
     rule_lint: bool = True
     model_lint: bool = True
     auto_refresh_drafts: bool = False

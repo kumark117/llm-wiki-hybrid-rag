@@ -161,3 +161,12 @@ async def dashboard(s: Db, deps: DepsDep, _: AdminUser) -> dict[str, Any]:
     last_eval = (await s.execute(select(EvaluationRun).where(EvaluationRun.mode == "pair").order_by(EvaluationRun.created_at.desc()))).scalars().first()
     return {"index": {"id": iv.id, "number": iv.number, "namespace": iv.namespace, "counts": iv.counts} if iv else None, "wiki": wiki, "jobs": jobs,
             "queries": runs, "cache": {"enabled": deps.config.cache_enabled}, "last_comparison": last_eval.id if last_eval else None}
+
+
+@router.get("/spend")
+async def spend(deps: DepsDep, _: AdminUser) -> dict[str, Any]:
+    """Money spent on paid providers against the hard cap (price assumptions are flagged as estimated)."""
+    from app.adapters.budget import SpendGuard  # noqa: PLC0415
+
+    guard = deps.spend_guard or SpendGuard(deps.sessions, lambda: deps.config.spend_cap_usd)
+    return {**(await guard.summary()), "guard_active": deps.spend_guard is not None}

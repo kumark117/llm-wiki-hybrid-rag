@@ -25,3 +25,4 @@ Nothing in this list was executed. The offline suite uses fakes only. Verify eac
 | SSE live tail / EventSource | `app/logs/page.tsx`, `routes/observability.py` | The generator and listeners are unit-tested; the browser EventSource path was not exercised |
 | Postgres-only features | `db/triggers.py`, `jobs/reconciler.py` | Partial unique index, `FOR UPDATE SKIP LOCKED`, PG trigger functions, `percentile_cont`/partitioning (replaced by Python percentile) never ran |
 | M1.4 | — | Skipped by instruction: golden records and Wiki review are yours. A format + validator exists (`scripts/validate_golden.py`) |
+| Spend guard | `adapters/budget.py`, `domain/pricing.py` | Logic is unit-tested with fakes. The worst-case estimates and the Voyage embed/rerank prices are assumptions; actual invoices were never compared. Anthropic list prices come from the design (checked 13 Dec 2026): re-check |

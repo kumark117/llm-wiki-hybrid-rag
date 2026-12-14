@@ -454,3 +454,20 @@ class AuditEvent(Base):
     target: Mapped[str] = mapped_column(Text, default="")
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     request_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+
+class SpendLedger(Base):
+    """One row per paid provider call: the running total is what the spend cap is checked against."""
+
+    __tablename__ = "spend_ledger"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ts: Mapped[dt.datetime] = ts()
+    provider: Mapped[str] = mapped_column(String(16))  # anthropic | voyage
+    model: Mapped[str] = mapped_column(String(64), default="")
+    purpose: Mapped[str] = mapped_column(String(32), default="")
+    usd: Mapped[float] = mapped_column(Float, default=0.0)
+    estimated: Mapped[bool] = mapped_column(Boolean, default=False)  # True when the price is an assumption (embeddings, rerank)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    run_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    job_id: Mapped[str | None] = mapped_column(String(32), nullable=True)

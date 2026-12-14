@@ -201,16 +201,20 @@ def build_real_deps(settings: Settings, config: RuntimeConfig, common: dict[str,
 
     voyage = _key(settings.voyage_api_key, "VOYAGE_API_KEY")
     anth = _key(settings.app_anthropic_api_key, "APP_ANTHROPIC_API_KEY")
+    from app.adapters.budget import BudgetedChat, BudgetedEmbedding, BudgetedJudge, BudgetedReranker, SpendGuard  # noqa: PLC0415
     from app.adapters.ragas_adapter import RagasEvaluator  # noqa: PLC0415
 
-    judge = AnthropicJudge(anth, config.judge_model)
+    guard = SpendGuard(common["sessions"], lambda: common["config"].spend_cap_usd)  # hard cap on every paid call
+    common["spend_guard"] = guard
+    judge = BudgetedJudge(AnthropicJudge(anth, config.judge_model), guard, lambda: common["config"].judge_model)
     try:
         evaluator: Any = RagasEvaluator(judge)
     except ImportError:
         evaluator = FakeEvaluator()
-    return Deps(chat=AnthropicChat(anth), judge=judge, embedder=VoyageEmbedding(voyage, config.embedding_model, config.embedding_dimension),
-                reranker=VoyageReranker(voyage, config.reranker), fallback_reranker=LexicalReranker(),
+    return Deps(chat=BudgetedChat(AnthropicChat(anth), guard), judge=judge,
+                embedder=BudgetedEmbedding(VoyageEmbedding(voyage, config.embedding_model, config.embedding_dimension), guard),
+                reranker=BudgetedReranker(VoyageReranker(voyage, config.reranker), guard), fallback_reranker=LexicalReranker(),
                 vector=PineconeStore(_key(settings.pinecone_api_key, "PINECONE_API_KEY"), settings.pinecone_index),
                 lexical=InMemoryLexicalStore(),
                 cache=RedisCache(settings.redis_url) if settings.redis_url else InMemoryCache(),
-                queue=InlineJobQueue(), evaluator=evaluator, **common)
+                queue=InlineJobQueue(), evaluator=evaluator, spend_guard=guard, **{k: v for k, v in common.items() if k != "spend_guard"})

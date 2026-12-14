@@ -16,3 +16,11 @@ def cost_usd(model: str, usage: Usage) -> float:
 
 def estimate_usd(model: str, input_tokens: int, output_tokens: int) -> float:
     return cost_usd(model, Usage(input_tokens=input_tokens, output_tokens=output_tokens))
+
+VOYAGE_EMBED_USD_PER_M = 0.30  # ASSUMED (deliberately high); check Voyage's current price list
+VOYAGE_RERANK_USD_PER_M = 0.10  # ASSUMED (deliberately high)
+
+
+def embedding_usd(tokens: int) -> float:
+    """Estimated embedding cost (an assumption, not a quote)."""
+    return tokens * VOYAGE_EMBED_USD_PER_M / 1_000_000

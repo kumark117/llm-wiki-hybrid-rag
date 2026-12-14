@@ -5,6 +5,7 @@ import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -51,6 +52,7 @@ class Deps:
     prompts_dir: Path = Path(__file__).parent / "context" / "prompts"
     events: EventBus = field(default_factory=EventBus)
     process: str = "api"
+    spend_guard: Any = None  # set by the real-provider wiring; None with fakes (nothing is spent)
 
     def now(self) -> dt.datetime:
         """Current time (injectable for tests)."""

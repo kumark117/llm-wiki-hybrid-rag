@@ -14,6 +14,7 @@ from app.container import Deps
 from app.db.base import utcnow
 from app.db.models import ChunkRow, EmbeddingCache, IndexVersion, Repository, SourceFile
 from app.domain.errors import Conflict, NotFound
+from app.domain.pricing import embedding_usd
 from app.domain.text import sha256
 from app.domain.tokens import count_tokens
 from app.ingestion.chunker import chunk_text, make_header
@@ -165,7 +166,12 @@ async def _run(deps: Deps, ctx: JobContext, repository_id: str, dry_run: bool) -
               "skipped_by_reason": dict(skipped), "files_failed": len(failed_files), "failed": failed_files,
               "chunks_total": len(prepared), "chunks_added": added, "chunks_changed": changed, "chunks_removed": removed,
               "chunks_unchanged": unchanged, "secret_findings": secret_summary}
-    if dry_run:
+    if dry_run:  # estimate = only the chunks that are not already cached
+        async with deps.sessions() as s:
+            known = {r for r in (await s.execute(select(EmbeddingCache.content_hash).where(EmbeddingCache.model == deps.embedder.model,
+                                                                                         EmbeddingCache.dimension == deps.embedder.dimension))).scalars()}
+        new_tokens = sum(count_tokens(p.header + "\n" + p.text) for p in {q.content_hash: q for q in prepared if q.content_hash not in known}.values())
+        report["embedding_tokens_estimate"], report["embedding_usd_estimate"] = new_tokens, round(embedding_usd(new_tokens), 5)
         await ctx.progress(1.0, "dry_run", "Dry run complete: nothing was written to any index", **{k: v for k, v in report.items() if k != "failed"})
         return {**report, "dry_run": True, "status": "succeeded"}
 
