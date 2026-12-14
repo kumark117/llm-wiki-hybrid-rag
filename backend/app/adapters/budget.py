@@ -22,18 +22,44 @@ from app.observability import ids
 
 
 class SpendGuard:
-    """Checks and records spend. ``cap`` is read through a callable so a settings change takes effect at once."""
+    """Checks and records spend. ``cap`` is read through a callable so a settings change takes effect at once.
+
+    A cost is never lost: if the ledger write fails (for example SQLite "database is locked" while the request's own session
+    holds the write lock), the entry waits in ``_pending``, counts toward the cap immediately, and is written at the next chance.
+    """
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], cap: Any) -> None:
         self.sessions, self._cap = sessions, cap
+        self._pending: list[dict[str, Any]] = []
 
     @property
     def cap(self) -> float:
         return float(self._cap() if callable(self._cap) else self._cap)
 
+    async def flush(self) -> int:
+        """Try to write pending entries; returns how many are still waiting."""
+        while self._pending:
+            row = self._pending[0]
+            try:
+                async with self.sessions() as s:
+                    s.add(SpendLedger(**row))
+                    await s.commit()
+            except Exception:  # noqa: BLE001 - locked or unavailable: keep it and retry later
+                break
+            self._pending.pop(0)
+        return len(self._pending)
+
+    def _pending_usd(self) -> float:
+        return sum(float(r["usd"]) for r in self._pending)
+
     async def spent(self) -> float:
-        async with self.sessions() as s:
-            return float((await s.execute(select(func.coalesce(func.sum(SpendLedger.usd), 0.0)))).scalar() or 0.0)
+        await self.flush()
+        try:
+            async with self.sessions() as s:
+                db = float((await s.execute(select(func.coalesce(func.sum(SpendLedger.usd), 0.0)))).scalar() or 0.0)
+        except Exception:  # noqa: BLE001 - cannot read the ledger: be conservative, assume the cap is nearly used
+            return self.cap
+        return db + self._pending_usd()
 
     async def check(self, worst_case_usd: float, what: str) -> None:
         """Refuse the call if it could take the total past the cap."""
@@ -43,17 +69,20 @@ class SpendGuard:
                                  "Raise spend_cap_usd in Settings if you want to continue.", {"spent": spent, "cap": self.cap})
 
     async def record(self, provider: str, model: str, purpose: str, usd: float, *, estimated: bool = False, tin: int = 0, tout: int = 0) -> None:
-        async with self.sessions() as s:
-            s.add(SpendLedger(provider=provider, model=model, purpose=purpose, usd=usd, estimated=estimated, input_tokens=tin, output_tokens=tout,
-                              run_id=ids.get("run_id"), job_id=ids.get("job_id")))
-            await s.commit()
+        """Record an actual cost. Never raises: the paid call already happened, so the cost must not be lost."""
+        self._pending.append({"provider": provider, "model": model, "purpose": purpose, "usd": usd, "estimated": estimated,
+                              "input_tokens": tin, "output_tokens": tout, "run_id": ids.get("run_id"), "job_id": ids.get("job_id")})
+        await self.flush()
 
     async def summary(self) -> dict[str, Any]:
+        await self.flush()
         async with self.sessions() as s:
             rows = (await s.execute(select(SpendLedger.provider, SpendLedger.purpose, func.sum(SpendLedger.usd), func.count()).group_by(SpendLedger.provider, SpendLedger.purpose))).all()
             est = float((await s.execute(select(func.coalesce(func.sum(SpendLedger.usd), 0.0)).where(SpendLedger.estimated.is_(True)))).scalar() or 0.0)
-        spent = sum(float(r[2] or 0) for r in rows)
+        pend = self._pending_usd()
+        spent = sum(float(r[2] or 0) for r in rows) + pend
         return {"cap_usd": self.cap, "spent_usd": round(spent, 6), "remaining_usd": round(max(0.0, self.cap - spent), 6), "of_which_estimated_usd": round(est, 6),
+                "pending_unwritten_usd": round(pend, 6),
                 "by_purpose": [{"provider": r[0], "purpose": r[1], "usd": round(float(r[2] or 0), 6), "calls": r[3]} for r in rows]}
 
 

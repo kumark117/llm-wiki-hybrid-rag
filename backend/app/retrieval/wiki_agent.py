@@ -12,6 +12,7 @@ from app.config import RuntimeConfig
 from app.container import Deps
 from app.db.models import ChunkRow, PageSource, SourceFile, WikiLink
 from app.domain.models import AgentResult, Candidate, ChatRequest
+from app.domain.text import extract_json
 from app.domain.tokens import count_tokens
 from app.retrieval.common import LiveDoc, QueryContext, SharedQueryVector, hydrate, rrf
 from app.wiki.audit import audit_separate
@@ -152,7 +153,7 @@ async def _pick_pages(deps: Deps, cfg: RuntimeConfig, query: str, qctx: QueryCon
                       meta={"contents": contents})
     try:
         resp = await asyncio.wait_for(deps.chat.complete(req), cfg.agent_timeout_seconds)
-        slugs = json.loads(resp.text)
+        slugs = extract_json(resp.text)
         assert isinstance(slugs, list)
     except Exception:  # noqa: BLE001
         res.warnings.append("Contents-list selection failed; using search results only")

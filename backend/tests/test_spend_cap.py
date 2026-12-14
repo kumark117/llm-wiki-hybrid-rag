@@ -69,3 +69,22 @@ async def test_spend_endpoint_and_dry_run_estimate(client, deps, tmp_path):
     _, again = await ingest(deps, rid, dry=True)
     assert again.result["embedding_tokens_estimate"] == 0  # everything is cached: a re-run would cost nothing
     assert admin
+
+
+async def test_a_failed_ledger_write_is_kept_counted_and_written_later(deps):
+    """A locked database must not lose a cost that was already paid (seen live with SQLite)."""
+    guard = SpendGuard(deps.sessions, lambda: deps.config.spend_cap_usd)
+    real_sessions, calls = guard.sessions, {"n": 0}
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] <= 2:  # the first write attempts fail, as with "database is locked"
+            raise RuntimeError("database is locked")
+        return real_sessions()
+
+    guard.sessions = flaky  # type: ignore[assignment]
+    await guard.record("anthropic", "claude-sonnet-5-5", "plan", 0.5)  # must not raise
+    assert guard._pending_usd() == 0.5  # counted at once, even though it is not in the database yet
+    guard.sessions = real_sessions
+    assert await guard.flush() == 0  # the next chance: it is written
+    assert (await guard.summary())["spent_usd"] == 0.5 and guard._pending_usd() == 0.0

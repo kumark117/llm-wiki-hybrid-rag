@@ -22,6 +22,7 @@ from app.db.models import (
 )
 from app.domain.models import ChatRequest
 from app.domain.pricing import cost_usd
+from app.domain.text import extract_json
 from app.ingestion.hooks import ACTIVATION_HOOKS
 from app.jobs.registry import handler
 from app.jobs.runner import JobContext
@@ -166,7 +167,7 @@ async def model_checks(deps: Deps, s: AsyncSession, wiki_id: str, repository_id:
         resp = await deps.chat.complete(req)
         spent += cost_usd(resp.model, resp.usage)
         try:
-            for f in json.loads(resp.text):
+            for f in extract_json(resp.text):
                 findings.append({"kind": f.get("kind", "contradiction"), "document_id": d.id, "message": str(f.get("message", "")),
                                  "basis": "checked_against_source" if code else "not_checked"})
         except (ValueError, AttributeError):

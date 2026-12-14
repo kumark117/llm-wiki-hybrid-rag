@@ -23,7 +23,7 @@ from app.db.models import (
 from app.domain.errors import Conflict, NotFound, ValidationFailed
 from app.domain.models import ChatRequest
 from app.domain.pricing import cost_usd, estimate_usd
-from app.domain.text import sha256
+from app.domain.text import extract_json, sha256
 from app.ingestion.golden import load_guard
 from app.ingestion.secrets import scan_text
 from app.jobs.registry import handler
@@ -87,7 +87,7 @@ async def plan_build(deps: Deps, s: AsyncSession, repository_id: str, actor: str
                       effort=cfg.effort, meta={"files": paths, "cap": cfg.wiki_max_pages})
     resp = await deps.chat.complete(req)
     try:
-        raw = json.loads(resp.text)
+        raw = extract_json(resp.text)
         assert isinstance(raw, list)
     except (ValueError, AssertionError) as exc:
         raise ValidationFailed("The model did not return a usable plan; try again") from exc
